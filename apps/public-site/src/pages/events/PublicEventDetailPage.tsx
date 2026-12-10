@@ -48,9 +48,9 @@ interface PublicRegistrationResult {
 
 function getErrorMessage(error: unknown) {
   if (axios.isAxiosError(error)) {
-    return error.response?.data?.message ?? 'Nao foi possivel concluir sua inscricao.'
+    return error.response?.data?.message ?? 'Não foi possível concluir sua inscrição.'
   }
-  return 'Nao foi possivel concluir sua inscricao.'
+  return 'Não foi possível concluir sua inscrição.'
 }
 
 export function PublicEventDetailPage() {
@@ -143,7 +143,7 @@ export function PublicEventDetailPage() {
           <Link
             to="/"
             className="flex min-w-0 items-center gap-3"
-            aria-label={`${branding.shortName} pagina inicial`}
+            aria-label={`${branding.shortName} página inicial`}
           >
             <div
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-slate-200/70"
@@ -182,7 +182,7 @@ export function PublicEventDetailPage() {
           <div className="rounded-[8px] border border-slate-200 bg-white p-8 text-center">
             <Calendar className="mx-auto h-8 w-8 text-slate-400" />
             <p className="mt-4 font-display text-xl font-semibold text-slate-950">
-              Evento nao encontrado ou indisponivel
+              Evento não encontrado ou indisponível
             </p>
             <Button asChild className="mt-5 rounded-[8px]">
               <Link to="/eventos">Voltar para a agenda</Link>
@@ -215,7 +215,7 @@ export function PublicEventDetailPage() {
                         ? 'Lista de espera'
                         : event.availableSpots !== null
                           ? `${event.availableSpots} vaga(s) restante(s)`
-                          : 'Inscricoes abertas'}
+                          : 'Inscrições abertas'}
                     </Badge>
                   )}
                 </div>
@@ -229,14 +229,14 @@ export function PublicEventDetailPage() {
                     <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
-                        Data e horario
+                        Data e horário
                       </p>
                       <p className="mt-0.5 font-medium">
                         {dateTimeFormatter.format(new Date(event.startDate))}
                       </p>
                       {event.endDate && (
                         <p className="mt-0.5 text-xs text-slate-500">
-                          Ate {dateTimeFormatter.format(new Date(event.endDate))}
+                          Até {dateTimeFormatter.format(new Date(event.endDate))}
                         </p>
                       )}
                     </div>
@@ -303,10 +303,10 @@ export function PublicEventDetailPage() {
                 <div className="rounded-[8px] border border-slate-200 bg-white p-6 space-y-3">
                   <Badge variant="success">Entrada aberta</Badge>
                   <h2 className="font-display text-xl font-semibold text-slate-950">
-                    Nao exige inscricao previa
+                    Não exige inscrição prévia
                   </h2>
                   <p className="text-sm leading-6 text-slate-600">
-                    Basta comparecer no horario e local indicados. Esperamos por voce!
+                    Basta comparecer no horário e local indicados. Esperamos por você!
                   </p>
                 </div>
               ) : registrationResult ? (
@@ -316,17 +316,17 @@ export function PublicEventDetailPage() {
                     <div>
                       <h2 className="font-display text-xl font-semibold text-slate-950">
                         {registrationResult.item.status === 'WAITLISTED'
-                          ? 'Inscricao na lista de espera!'
+                          ? 'Inscrição na lista de espera!'
                           : registrationResult.item.status === 'CONFIRMED'
-                            ? 'Inscricao confirmada!'
-                            : 'Inscricao registrada!'}
+                            ? 'Inscrição confirmada!'
+                            : 'Inscrição registrada!'}
                       </h2>
                       <p className="mt-1 text-sm leading-6 text-slate-600">
                         {registrationResult.item.status === 'WAITLISTED'
-                          ? 'As vagas foram preenchidas, mas seu nome ja esta na lista de espera.'
+                          ? 'As vagas foram preenchidas, mas seu nome já está na lista de espera.'
                           : registrationResult.item.paymentStatus === 'PENDING'
-                            ? 'Realize o pagamento via Pix abaixo para concluir sua confirmacao junto a secretaria.'
-                            : 'Sua participacao foi registrada com sucesso.'}
+                            ? 'Realize o pagamento via Pix abaixo para concluir sua confirmação junto à secretaria.'
+                            : 'Sua participação foi registrada com sucesso.'}
                       </p>
                     </div>
                   </div>
@@ -355,26 +355,26 @@ export function PublicEventDetailPage() {
                         className="w-full rounded-[8px]"
                       >
                         {copiedPix ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                        {copiedPix ? 'Codigo Pix copiado' : 'Copiar codigo Pix'}
+                        {copiedPix ? 'Código Pix copiado' : 'Copiar código Pix'}
                       </Button>
                     </div>
                   )}
                 </div>
               ) : !event.isRegistrationOpen ? (
                 <div className="rounded-[8px] border border-slate-200 bg-white p-6 space-y-2">
-                  <Badge variant="warning">Inscricoes encerradas</Badge>
+                  <Badge variant="warning">Inscrições encerradas</Badge>
                   <h2 className="font-display text-xl font-semibold text-slate-950">
                     Prazo encerrado
                   </h2>
                   <p className="text-sm leading-6 text-slate-600">
-                    O periodo para novas inscricoes online ja foi finalizado.
+                    O período para novas inscrições online já foi finalizado.
                   </p>
                 </div>
               ) : (
                 <div className="rounded-[8px] border border-slate-200 bg-white p-6 space-y-5">
                   <div>
                     <Badge variant={event.isFull ? 'info' : 'success'}>
-                      {event.isFull ? 'Lista de espera' : 'Inscricao online'}
+                      {event.isFull ? 'Lista de espera' : 'Inscrição online'}
                     </Badge>
                     <h2 className="mt-3 font-display text-2xl font-semibold text-slate-950">
                       {event.isFull ? 'Entrar na lista de espera' : 'Garanta sua vaga'}
@@ -455,13 +455,13 @@ export function PublicEventDetailPage() {
 
                     <div className="space-y-1.5">
                       <label htmlFor="pub-notes" className="text-sm font-semibold text-slate-800">
-                        Observacoes (opcional)
+                        Observações (opcional)
                       </label>
                       <Input
                         id="pub-notes"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        placeholder="Alguma observacao importante?"
+                        placeholder="Alguma observação importante?"
                         className="rounded-[8px] bg-white"
                       />
                     </div>
@@ -471,7 +471,7 @@ export function PublicEventDetailPage() {
                       loading={registerMutation.isPending}
                       className="w-full rounded-[8px]"
                     >
-                      {event.isFull ? 'Entrar na lista de espera' : 'Confirmar inscricao'}
+                      {event.isFull ? 'Entrar na lista de espera' : 'Confirmar inscrição'}
                     </Button>
                   </form>
                 </div>

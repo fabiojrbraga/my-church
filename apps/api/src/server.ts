@@ -24,7 +24,10 @@ const app = Fastify({
 
 async function bootstrap() {
   // Segurança
-  await app.register(helmet, { contentSecurityPolicy: false })
+  await app.register(helmet, {
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
   await app.register(cors, { origin: env.CORS_ORIGIN.split(','), credentials: true })
   await app.register(rateLimit, { max: 100, timeWindow: '1 minute' })
   await app.register(multipart, { limits: { fileSize: 5 * 1024 * 1024, files: 1 } })

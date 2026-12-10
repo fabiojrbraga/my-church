@@ -69,6 +69,7 @@ export async function uploadRoutes(app: FastifyInstance) {
     return reply
       .header('Content-Type', result.contentType)
       .header('Cache-Control', 'public, max-age=31536000, immutable')
+      .header('Cross-Origin-Resource-Policy', 'cross-origin')
       .send(result.stream)
   })
 }

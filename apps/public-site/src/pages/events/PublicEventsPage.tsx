@@ -46,7 +46,7 @@ export function PublicEventsPage() {
           <Link
             to="/"
             className="flex min-w-0 items-center gap-3"
-            aria-label={`${branding.shortName} pagina inicial`}
+            aria-label={`${branding.shortName} página inicial`}
           >
             <div
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-slate-200/70"
@@ -83,11 +83,11 @@ export function PublicEventsPage() {
             Agenda oficial
           </Badge>
           <h1 className="mt-4 font-display text-3xl font-semibold leading-tight tracking-normal text-slate-950 sm:text-5xl">
-            Proximos eventos
+            Próximos eventos
           </h1>
           <p className="mt-4 text-base leading-7 text-slate-600">
-            Confira os encontros, conferencias e programacoes abertas da {branding.shortName} e
-            faca sua inscricao online quando disponivel.
+            Confira os encontros, conferências e programações abertas da {branding.shortName} e
+            faça sua inscrição online quando disponível.
           </p>
         </div>
 
@@ -99,7 +99,7 @@ export function PublicEventsPage() {
           <div className="mt-8 rounded-[8px] border border-slate-200 bg-white p-8 text-center">
             <Calendar className="mx-auto h-8 w-8 text-slate-400" />
             <p className="mt-4 font-display text-xl font-semibold text-slate-950">
-              Nenhum evento publico programado no momento
+              Nenhum evento público programado no momento
             </p>
             <p className="mt-2 text-sm text-slate-600">
               Acompanhe os canais oficiais da {branding.shortName} para novidades em breve.
@@ -142,7 +142,7 @@ export function PublicEventsPage() {
                             ? 'Lista de espera'
                             : event.availableSpots !== null
                               ? `${event.availableSpots} vaga(s)`
-                              : 'Inscricoes abertas'}
+                              : 'Inscrições abertas'}
                         </Badge>
                       )}
                     </div>
