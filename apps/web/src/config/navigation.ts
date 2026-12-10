@@ -4,6 +4,7 @@ import {
   Calendar,
   Church,
   ClipboardList,
+  KeyRound,
   LayoutDashboard,
   Music2,
   QrCode,
@@ -152,6 +153,18 @@ export const navigationSections: NavigationSection[] = [
 ]
 
 export const utilityNavigationItems: NavigationItem[] = [
+  {
+    to: '/minha-conta',
+    label: 'Minha conta',
+    description: 'Dados de acesso e alteracao de senha do seu usuario.',
+    icon: KeyRound,
+    status: 'active',
+    highlights: [
+      'Atualize sua senha de acesso com validacao da senha atual.',
+      'Outras sessoes ativas sao encerradas automaticamente ao trocar a senha.',
+      'Disponivel para todos os usuarios autenticados do painel.',
+    ],
+  },
   {
     to: '/configuracoes',
     label: 'Identidade visual',

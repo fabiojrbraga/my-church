@@ -8,6 +8,7 @@ import { DashboardPage } from '@/pages/dashboard/DashboardPage'
 import { MembersPage } from '@/pages/members/MembersPage'
 import { ModulePlaceholderPage } from '@/pages/modules/ModulePlaceholderPage'
 import { PixAddressesPage } from '@/pages/pix/PixAddressesPage'
+import { AccountSettingsPage } from '@/pages/settings/AccountSettingsPage'
 import { BrandingSettingsPage } from '@/pages/settings/BrandingSettingsPage'
 
 const moduleRoutes = [
@@ -37,6 +38,7 @@ export const router = createBrowserRouter([
       { path: 'membros', element: <MembersPage /> },
       { path: 'filiais', element: <BranchesPage /> },
       { path: 'enderecos-pix', element: <PixAddressesPage /> },
+      { path: 'minha-conta', element: <AccountSettingsPage /> },
       { path: 'configuracoes', element: <BrandingSettingsPage /> },
       ...moduleRoutes.map((path) => ({ path, element: <ModulePlaceholderPage /> })),
     ],

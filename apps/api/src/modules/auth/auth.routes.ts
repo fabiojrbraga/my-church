@@ -14,6 +14,14 @@ const refreshSchema = z.object({
   refreshToken: z.string(),
 })
 
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Informe a senha atual'),
+  newPassword: z
+    .string()
+    .min(8, 'A nova senha deve ter pelo menos 8 caracteres')
+    .max(128, 'A nova senha deve ter no máximo 128 caracteres'),
+})
+
 export async function authRoutes(app: FastifyInstance) {
   // POST /auth/login
   app.post('/login', async (req, reply) => {
@@ -95,5 +103,48 @@ export async function authRoutes(app: FastifyInstance) {
     if (!user) throw new NotFoundError('Usuário')
     const { passwordHash: _, ...safeUser } = user
     return reply.send(safeUser)
+  })
+
+  // POST /auth/change-password
+  app.post('/change-password', { preHandler: [app.authenticate] }, async (req, reply) => {
+    const { currentPassword, newPassword } = changePasswordSchema.parse(req.body)
+
+    const user = await prisma.user.findUnique({ where: { id: req.user.sub } })
+    if (!user || !user.isActive) {
+      throw new NotFoundError('Usuário')
+    }
+
+    const passwordMatch = await bcrypt.compare(currentPassword, user.passwordHash)
+    if (!passwordMatch) {
+      throw new AppError('Senha atual incorreta', 400, 'INVALID_CURRENT_PASSWORD')
+    }
+
+    if (currentPassword === newPassword) {
+      throw new AppError(
+        'A nova senha deve ser diferente da senha atual',
+        400,
+        'SAME_PASSWORD',
+      )
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12)
+    const payload = { sub: user.id, role: user.role, branchId: user.branchId }
+    const accessToken = app.jwt.sign(payload, { expiresIn: env.JWT_EXPIRES_IN })
+    const refreshToken = app.jwt.sign(payload, { expiresIn: env.REFRESH_TOKEN_EXPIRES_IN })
+
+    const expiresAt = new Date()
+    expiresAt.setDate(expiresAt.getDate() + 7)
+
+    await prisma.$transaction([
+      prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
+      prisma.refreshToken.create({ data: { token: refreshToken, userId: user.id, expiresAt } }),
+    ])
+
+    return reply.send({
+      message: 'Senha alterada com sucesso',
+      accessToken,
+      refreshToken,
+    })
   })
 }

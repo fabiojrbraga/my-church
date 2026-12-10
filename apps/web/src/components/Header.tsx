@@ -1,5 +1,5 @@
 import { Bell, Menu } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useBranding } from '@/components/BrandingProvider'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -66,16 +66,22 @@ export function Header({ onOpenSidebar }: HeaderProps) {
             <Bell className="h-4 w-4" />
           </Button>
 
-          <div className="hidden rounded-2xl border border-border/60 bg-surface/75 px-3 py-2 text-right shadow-sm shadow-slate-950/5 sm:block">
-            <p className="text-sm font-semibold text-foreground">{user?.name ?? user?.email}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {user?.role ? labels.papelUsuario[user.role as keyof typeof labels.papelUsuario] : 'Equipe'}
-            </p>
-          </div>
+          <Link
+            to="/minha-conta"
+            aria-label="Minha conta e alterar senha"
+            className="flex items-center gap-2 rounded-2xl transition-opacity hover:opacity-85 sm:gap-3"
+          >
+            <div className="hidden rounded-2xl border border-border/60 bg-surface/75 px-3 py-2 text-right shadow-sm shadow-slate-950/5 sm:block">
+              <p className="text-sm font-semibold text-foreground">{user?.name ?? user?.email}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {user?.role ? labels.papelUsuario[user.role as keyof typeof labels.papelUsuario] : 'Equipe'}
+              </p>
+            </div>
 
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/12 text-sm font-bold text-primary shadow-sm shadow-primary/10">
-            {initials}
-          </div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/12 text-sm font-bold text-primary shadow-sm shadow-primary/10">
+              {initials}
+            </div>
+          </Link>
         </div>
       </div>
     </header>
