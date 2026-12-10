@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth.store'
 import { useBranding } from '@/components/BrandingProvider'
+import { buildPublicSiteUrl } from '@/config/links'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { getReadableTextColor } from '@/lib/branding'
@@ -24,12 +25,11 @@ const adminHighlights = [
   },
 ]
 
-const publicSiteUrl = import.meta.env.VITE_PUBLIC_SITE_URL ?? 'http://localhost:5174'
-
 export function AuthLayout() {
   const accessToken = useAuthStore((state) => state.accessToken)
   const user = useAuthStore((state) => state.user)
   const branding = useBranding()
+  const publicSiteUrl = buildPublicSiteUrl('/', branding.contact.websiteUrl)
   const logo = branding.logoDarkUrl ?? branding.logoUrl
   const compactLogo = branding.iconUrl ?? branding.logoUrl
   const logoForegroundColor = getReadableTextColor(branding.logoDarkBackgroundColor)

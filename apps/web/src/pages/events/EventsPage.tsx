@@ -22,6 +22,8 @@ import {
   Users,
 } from 'lucide-react'
 import { api } from '@/lib/api'
+import { useBranding } from '@/components/BrandingProvider'
+import { buildPublicSiteUrl } from '@/config/links'
 import { useAuthStore } from '@/stores/auth.store'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -45,10 +47,6 @@ const MANAGEMENT_ROLES = [
   'SECRETARY',
   'MINISTRY_LEADER',
 ]
-
-const publicSiteBaseUrl = (
-  import.meta.env.VITE_PUBLIC_SITE_URL ?? window.location.origin
-).replace(/\/+$/, '')
 
 const dateTimeFormatter = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
@@ -231,6 +229,7 @@ async function uploadImageToStorage(file: File, folder: 'events/covers' | 'event
 
 export function EventsPage() {
   const queryClient = useQueryClient()
+  const branding = useBranding()
   const userRole = useAuthStore((s) => s.user?.role ?? '')
   const canManageEvents = MANAGEMENT_ROLES.includes(userRole)
 
@@ -429,7 +428,7 @@ export function EventsPage() {
   }
 
   async function handleCopyPublicLink(eventId: string) {
-    const url = `${publicSiteBaseUrl}/eventos/${eventId}`
+    const url = buildPublicSiteUrl(`/eventos/${eventId}`, branding.contact.websiteUrl)
     await navigator.clipboard.writeText(url)
     setCopiedEventId(eventId)
     window.setTimeout(() => setCopiedEventId(null), 1800)
@@ -519,7 +518,11 @@ export function EventsPage() {
 
           <div className="flex flex-wrap gap-2">
             <Button asChild type="button" variant="secondary" size="sm">
-              <a href={`${publicSiteBaseUrl}/eventos`} target="_blank" rel="noreferrer">
+              <a
+                href={buildPublicSiteUrl('/eventos', branding.contact.websiteUrl)}
+                target="_blank"
+                rel="noreferrer"
+              >
                 <ExternalLink className="h-4 w-4" />
                 Abrir /eventos
               </a>
@@ -849,7 +852,10 @@ export function EventsPage() {
                       </Button>
                       <Button asChild type="button" size="sm" variant="outline">
                         <a
-                          href={`${publicSiteBaseUrl}/eventos/${selectedEvent.id}`}
+                          href={buildPublicSiteUrl(
+                            `/eventos/${selectedEvent.id}`,
+                            branding.contact.websiteUrl,
+                          )}
                           target="_blank"
                           rel="noreferrer"
                         >

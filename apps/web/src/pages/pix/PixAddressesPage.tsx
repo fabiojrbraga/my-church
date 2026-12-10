@@ -27,6 +27,8 @@ import {
   STATIC_PIX_FIELD_LIMITS,
   type StaticPixKeyType,
 } from '@/lib/pixPayload'
+import { useBranding } from '@/components/BrandingProvider'
+import { buildPublicSiteUrl } from '@/config/links'
 import { useAuthStore } from '@/stores/auth.store'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -224,6 +226,7 @@ function getStatusBadge(item: PixAddressRecord) {
 
 export function PixAddressesPage() {
   const queryClient = useQueryClient()
+  const branding = useBranding()
   const user = useAuthStore((state) => state.user)
   const canSelectBranch = user?.role === 'SUPER_ADMIN' || user?.role === 'BOARD_MEMBER'
   const [selectedPixId, setSelectedPixId] = useState<string | null>(null)
@@ -508,7 +511,11 @@ export function PixAddressesPage() {
               codigo, visualizar QR code e baixar banner em PDF ou JPG.
             </p>
             <Button asChild variant="secondary" className="mt-5 w-full">
-              <a href="/pix" target="_blank" rel="noreferrer">
+              <a
+                href={buildPublicSiteUrl('/pix', branding.contact.websiteUrl)}
+                target="_blank"
+                rel="noreferrer"
+              >
                 <Eye className="h-4 w-4" />
                 Abrir /pix
               </a>
@@ -1022,7 +1029,10 @@ export function PixAddressesPage() {
                     </Button>
                     <Button asChild variant="outline">
                       <a
-                        href={`/pix?chave=${selectedPix.identifier}`}
+                        href={buildPublicSiteUrl(
+                          `/pix?chave=${selectedPix.identifier}`,
+                          branding.contact.websiteUrl,
+                        )}
                         target="_blank"
                         rel="noreferrer"
                       >

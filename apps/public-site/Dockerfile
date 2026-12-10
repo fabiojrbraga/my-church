@@ -20,6 +20,7 @@ RUN npm run build --workspace=apps/public-site
 FROM nginx:alpine AS runner
 
 ENV API_UPSTREAM=http://general_my-church-api:3333
+ENV URL_BASE_SITE=""
 
 COPY --from=builder /app/apps/public-site/dist /usr/share/nginx/html
 COPY nginx/spa.conf.template /etc/nginx/templates/default.conf.template
