@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button'
 import { useBranding } from '@/components/BrandingProvider'
 import { getReadableTextColor } from '@/lib/branding'
 
+const DEFAULT_HERO_IMAGE_URL = '/images/public-home-hero.jpg'
+
 const serviceTimes = [
   {
     day: 'Domingos',
@@ -61,6 +63,7 @@ export function PublicHomePage() {
   const branding = useBranding()
   const logo = branding.logoUrl ?? branding.iconUrl
   const heroImageUrl = branding.heroImageUrl
+  const isDefaultHero = !heroImageUrl || heroImageUrl === DEFAULT_HERO_IMAGE_URL
   const footerLogo = branding.logoDarkUrl ?? branding.logoUrl ?? branding.iconUrl
   const logoForegroundColor = getReadableTextColor(branding.logoBackgroundColor)
   const footerLogoForegroundColor = getReadableTextColor(branding.logoDarkBackgroundColor)
@@ -131,12 +134,33 @@ export function PublicHomePage() {
       </header>
 
       <main>
-        <section className="relative isolate min-h-[calc(100svh-7.5rem)] overflow-hidden">
-          <img
-            src={heroImageUrl ?? ''}
-            alt="Pessoas chegando em um ambiente acolhedor da igreja"
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+        <section className="relative isolate min-h-[calc(100svh-7.5rem)] overflow-hidden bg-slate-950">
+          {isDefaultHero ? (
+            <picture>
+              <source
+                type="image/webp"
+                srcSet="/images/public-home-hero-960.webp 960w, /images/public-home-hero-1920.webp 1920w"
+                sizes="100vw"
+              />
+              <img
+                src={DEFAULT_HERO_IMAGE_URL}
+                alt="Pessoas chegando em um ambiente acolhedor da igreja"
+                width={1920}
+                height={877}
+                fetchPriority="high"
+                decoding="async"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            </picture>
+          ) : (
+            <img
+              src={heroImageUrl}
+              alt="Pessoas chegando em um ambiente acolhedor da igreja"
+              fetchPriority="high"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          )}
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(15,23,42,0.86)_0%,rgba(15,23,42,0.68)_46%,rgba(15,23,42,0.2)_86%)]" />
           <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background to-transparent" />
 
