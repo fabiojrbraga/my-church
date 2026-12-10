@@ -16,8 +16,13 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
 
   // Storage
-  STORAGE_PROVIDER: z.enum(['local', 's3', 'minio']).default('local'),
+  STORAGE_PROVIDER: z.enum(['local', 'gcs', 's3', 'minio']).default('local'),
   STORAGE_BUCKET: z.string().optional(),
+  GOOGLE_APPLICATION_CREDENTIALS: z.string().optional(),
+  GCS_BUCKET: z.string().optional(),
+  GCS_PUBLIC_BASE_URL: z.string().optional(),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
   S3_ENDPOINT: z.string().optional(),
   S3_ACCESS_KEY: z.string().optional(),
   S3_SECRET_KEY: z.string().optional(),

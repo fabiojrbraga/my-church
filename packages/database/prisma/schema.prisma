@@ -476,16 +476,22 @@ model Event {
   endDate         DateTime?
   coverImageUrl   String?
   status          EventStatus     @default(DRAFT)
-  maxCapacity     Int?
-  registrationFee Decimal?        @db.Decimal(10, 2)
-  isPublic        Boolean         @default(true)
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  maxCapacity          Int?
+  registrationFee      Decimal?        @db.Decimal(10, 2)
+  requiresRegistration Boolean         @default(false)
+  registrationDeadline DateTime?
+  pixAddressId         String?
+  pixAddress           PixAddress?     @relation(fields: [pixAddressId], references: [id], onDelete: SetNull)
+  isPublic             Boolean         @default(true)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
 
   images          EventImage[]
   ministries      EventMinistry[]
   registrations   EventRegistration[]
 
+  @@index([branchId, startDate])
+  @@index([status, isPublic, startDate])
   @@map("events")
 }
 
@@ -560,6 +566,8 @@ model PixAddress {
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+
+  events          Event[]
 
   @@index([branchId])
   @@index([isActive, expiresAt])

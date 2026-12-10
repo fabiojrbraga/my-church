@@ -80,7 +80,7 @@ export const navigationSections: NavigationSection[] = [
         label: 'Eventos',
         description: 'Agenda, inscricoes e acompanhamento de participacao.',
         icon: Calendar,
-        status: 'planned',
+        status: 'active',
         highlights: [
           'Eventos publicos ou internos com status operacional.',
           'Estrutura preparada para inscricoes e pagamentos.',

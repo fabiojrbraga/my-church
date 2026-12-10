@@ -22,4 +22,5 @@ Thumbs.db
 .idea/
 
 # Uploads (local dev)
-uploads/
+/uploads/
+/apps/api/uploads/
