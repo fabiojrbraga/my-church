@@ -11,7 +11,7 @@ async function main() {
     where: { cnpj: process.env.SEED_BRANCH_CNPJ ?? '00.000.000/0001-00' },
     update: {},
     create: {
-      name: process.env.SEED_BRANCH_NAME ?? 'Igreja MyChurch — Matriz',
+      name: process.env.SEED_BRANCH_NAME ?? 'PIBSMJ — Matriz',
       type: BranchType.HEADQUARTERS,
       cnpj: process.env.SEED_BRANCH_CNPJ ?? '00.000.000/0001-00',
       email: process.env.SEED_BRANCH_EMAIL ?? 'contato@mychurch.com',
@@ -60,8 +60,8 @@ async function main() {
     update: {},
     create: {
       id: 'default',
-      displayName: process.env.SEED_BRAND_DISPLAY_NAME ?? 'MyChurch',
-      shortName: process.env.SEED_BRAND_SHORT_NAME ?? 'MyChurch',
+      displayName: process.env.SEED_BRAND_DISPLAY_NAME ?? 'PIBSMJ',
+      shortName: process.env.SEED_BRAND_SHORT_NAME ?? 'PIBSMJ',
       slogan: 'ERP e site publico para igrejas',
       description:
         'Portanto, ide, fazei discípulos de todas as nações, batizando-os em nome do Pai, e do Filho, e do Espírito Santo. Mateus 28:19',

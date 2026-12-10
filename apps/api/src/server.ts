@@ -28,7 +28,7 @@ async function bootstrap() {
   // Documentação
   await app.register(swagger, {
     openapi: {
-      info: { title: 'MyChurch API', version: '1.0.0', description: 'ERP para gestão de igrejas' },
+      info: { title: 'PIBSMJ API', version: '1.0.0', description: 'ERP para gestão de igrejas' },
       components: {
         securitySchemes: {
           bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },

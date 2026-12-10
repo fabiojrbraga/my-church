@@ -48,9 +48,9 @@ interface HslColor {
 
 export const defaultBranding: BrandingSettings = {
   id: 'default',
-  displayName: 'MyChurch',
-  shortName: 'MyChurch',
-  slogan: 'ERP e site publico para igrejas',
+  displayName: 'PIBSMJ',
+  shortName: 'PIBSMJ',
+  slogan: null,
   description:
     'Portanto, ide, fazei discípulos de todas as nações, batizando-os em nome do Pai, e do Filho, e do Espírito Santo. Mateus 28:19',
   legalName: null,
@@ -162,12 +162,12 @@ function setFavicon(href: string) {
   link.href = href
 }
 
-function setMetaDescription(content: string) {
-  let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
+function setMetaTag(attribute: 'name' | 'property', key: string, content: string) {
+  let meta = document.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`)
 
   if (!meta) {
     meta = document.createElement('meta')
-    meta.name = 'description'
+    meta.setAttribute(attribute, key)
     document.head.appendChild(meta)
   }
 
@@ -189,8 +189,18 @@ export function applyBranding(branding: BrandingSettings) {
   root.style.setProperty('--sidebar-item-hover', adjustLightness(sidebarColor, 6))
   root.style.setProperty('--background', toCssHsl(backgroundColor))
 
-  document.title = branding.seo.seoTitle ?? branding.displayName
-  setMetaDescription(branding.seo.seoDescription ?? branding.description)
+  const title = branding.seo.seoTitle ?? branding.displayName
+  const description = branding.seo.seoDescription ?? branding.description
+
+  document.title = title
+  setMetaTag('name', 'description', description)
+  setMetaTag('name', 'application-name', branding.shortName)
+  setMetaTag('name', 'apple-mobile-web-app-title', branding.shortName)
+  setMetaTag('property', 'og:title', title)
+  setMetaTag('property', 'og:site_name', branding.shortName)
+  setMetaTag('property', 'og:description', description)
+  setMetaTag('name', 'twitter:title', title)
+  setMetaTag('name', 'twitter:description', description)
 
   const favicon = branding.faviconUrl ?? branding.iconUrl
   if (favicon) setFavicon(favicon)

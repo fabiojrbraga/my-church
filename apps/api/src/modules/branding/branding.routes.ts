@@ -10,9 +10,11 @@ const DEFAULT_DESCRIPTION =
 const DEFAULT_HERO_IMAGE_URL = '/images/public-home-hero.jpg'
 const LEGACY_DEFAULT_HERO_IMAGE_URL = '/images/public-home-hero.png'
 
+const LEGACY_DEFAULT_NAMES = new Set(['MyChurch', 'My-Church'])
+
 const defaultBranding = {
-  displayName: 'MyChurch',
-  shortName: 'MyChurch',
+  displayName: 'PIBSMJ',
+  shortName: 'PIBSMJ',
   slogan: 'ERP e site publico para igrejas',
   description: DEFAULT_DESCRIPTION,
   heroImageUrl: DEFAULT_HERO_IMAGE_URL,
@@ -120,7 +122,20 @@ async function ensureBrandingSettings() {
     },
   })
 
-  const dataToUpdate: { description?: string; heroImageUrl?: string } = {}
+  const dataToUpdate: {
+    displayName?: string
+    shortName?: string
+    description?: string
+    heroImageUrl?: string
+  } = {}
+
+  if (LEGACY_DEFAULT_NAMES.has(settings.displayName)) {
+    dataToUpdate.displayName = defaultBranding.displayName
+  }
+
+  if (LEGACY_DEFAULT_NAMES.has(settings.shortName)) {
+    dataToUpdate.shortName = defaultBranding.shortName
+  }
 
   if (settings.description === LEGACY_DEFAULT_DESCRIPTION) {
     dataToUpdate.description = DEFAULT_DESCRIPTION

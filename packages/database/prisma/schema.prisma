@@ -157,8 +157,8 @@ enum NotificationChannel {
 
 model BrandingSettings {
   id               String   @id @default("default")
-  displayName      String   @default("MyChurch")
-  shortName        String   @default("MyChurch")
+  displayName      String   @default("PIBSMJ")
+  shortName        String   @default("PIBSMJ")
   slogan           String?
   description      String   @default("Portanto, ide, fazei discípulos de todas as nações, batizando-os em nome do Pai, e do Filho, e do Espírito Santo. Mateus 28:19") @db.Text
   legalName        String?
