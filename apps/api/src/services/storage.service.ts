@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import type { Readable } from 'node:stream'
 import { Storage } from '@google-cloud/storage'
 import { env } from '../config/env.js'
 import { AppError } from '../shared/errors.js'
@@ -39,6 +38,7 @@ const EXT_TO_MIME: Record<string, string> = {
 const SAFE_KEY_PATTERN = /^[a-z0-9/_-]+\.(jpg|jpeg|png|webp|gif|avif)$/i
 const LOCAL_UPLOADS_ROOT = path.resolve(process.cwd(), 'uploads')
 const API_UPLOAD_FILE_PREFIX = '/api/v1/uploads/files/'
+const API_UPLOAD_FILE_QUERY_PREFIX = '/api/v1/uploads/file?key='
 
 let cachedGcsClient: Storage | null = null
 
@@ -83,8 +83,22 @@ export function validateStorageKey(rawKey: string) {
 function extractKeyFromUrl(url: string | null | undefined): string | null {
   if (!url) return null
 
+  if (url.startsWith(API_UPLOAD_FILE_QUERY_PREFIX) || url.startsWith('/api/v1/uploads/file?')) {
+    try {
+      const parsed = new URL(url, 'http://localhost')
+      const rawKey = parsed.searchParams.get('key')
+      return rawKey ? validateStorageKey(rawKey) : null
+    } catch {
+      return null
+    }
+  }
+
   if (url.startsWith(API_UPLOAD_FILE_PREFIX)) {
-    return validateStorageKey(url.slice(API_UPLOAD_FILE_PREFIX.length))
+    try {
+      return validateStorageKey(decodeURIComponent(url.slice(API_UPLOAD_FILE_PREFIX.length)))
+    } catch {
+      return validateStorageKey(url.slice(API_UPLOAD_FILE_PREFIX.length))
+    }
   }
 
   const publicBase = env.GCS_PUBLIC_BASE_URL?.replace(/\/+$/, '')
@@ -101,7 +115,20 @@ function buildPublicFileUrl(key: string) {
     return `${publicBase}/${key}`
   }
 
-  return `${API_UPLOAD_FILE_PREFIX}${key}`
+  return `${API_UPLOAD_FILE_QUERY_PREFIX}${encodeURIComponent(key)}`
+}
+
+export function normalizeStoredImageUrl(url: string | null | undefined): string | null {
+  if (!url) return null
+
+  if (url.startsWith(API_UPLOAD_FILE_PREFIX)) {
+    const key = extractKeyFromUrl(url)
+    if (key) {
+      return buildPublicFileUrl(key)
+    }
+  }
+
+  return url
 }
 
 export async function uploadImage(input: {
@@ -157,9 +184,9 @@ export async function uploadImage(input: {
   }
 }
 
-export async function getImageStream(
+export async function getImageFile(
   rawKey: string,
-): Promise<{ stream: Readable; contentType: string } | null> {
+): Promise<{ buffer: Buffer; contentType: string } | null> {
   const key = validateStorageKey(rawKey)
   if (!key) return null
 
@@ -169,30 +196,48 @@ export async function getImageStream(
   if (shouldUseGcs()) {
     const bucket = getGcsClient().bucket(env.GCS_BUCKET!)
     const file = bucket.file(key)
-    const [exists] = await file.exists()
 
-    if (!exists) return null
+    try {
+      const [buffer] = await file.download()
+      const [metadata] = await file.getMetadata().catch(() => [{ contentType: undefined }])
+      const contentType =
+        typeof metadata?.contentType === 'string' && metadata.contentType
+          ? metadata.contentType
+          : fallbackContentType
 
-    const [metadata] = await file.getMetadata().catch(() => [{ contentType: undefined }])
-    const contentType =
-      typeof metadata?.contentType === 'string' && metadata.contentType
-        ? metadata.contentType
-        : fallbackContentType
+      return { buffer, contentType }
+    } catch (error) {
+      const statusCode =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? Number((error as { code?: unknown }).code)
+          : undefined
 
-    return {
-      stream: file.createReadStream(),
-      contentType,
+      if (statusCode === 404) return null
+      throw error
     }
   }
 
   const targetPath = path.resolve(LOCAL_UPLOADS_ROOT, key)
-  if (!targetPath.startsWith(LOCAL_UPLOADS_ROOT + path.sep) || !fs.existsSync(targetPath)) {
+  if (!targetPath.startsWith(LOCAL_UPLOADS_ROOT + path.sep)) {
     return null
   }
 
-  return {
-    stream: fs.createReadStream(targetPath),
-    contentType: fallbackContentType,
+  try {
+    const buffer = await fs.promises.readFile(targetPath)
+    return {
+      buffer,
+      contentType: fallbackContentType,
+    }
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code?: unknown }).code === 'ENOENT'
+    ) {
+      return null
+    }
+    throw error
   }
 }
 

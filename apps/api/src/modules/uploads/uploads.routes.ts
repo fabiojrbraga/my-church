@@ -1,8 +1,8 @@
-import { FastifyInstance } from 'fastify'
+import { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import {
   ALLOWED_UPLOAD_FOLDERS,
-  getImageStream,
+  getImageFile,
   isValidUploadFolder,
   MAX_IMAGE_FILE_SIZE,
   uploadImage,
@@ -12,6 +12,10 @@ import { AppError } from '../../shared/errors.js'
 
 const uploadQuerySchema = z.object({
   folder: z.string().trim().optional(),
+})
+
+const fileQuerySchema = z.object({
+  key: z.string().trim().min(1),
 })
 
 function resolveFolder(candidate?: string): UploadFolder {
@@ -24,6 +28,21 @@ function resolveFolder(candidate?: string): UploadFolder {
     )
   }
   return candidate
+}
+
+async function sendStoredImage(reply: FastifyReply, rawKey: string) {
+  const result = await getImageFile(rawKey)
+
+  if (!result) {
+    return reply.status(404).send({ message: 'Arquivo nao encontrado' })
+  }
+
+  return reply
+    .header('Content-Type', result.contentType)
+    .header('Content-Length', result.buffer.byteLength)
+    .header('Cache-Control', 'public, max-age=31536000, immutable')
+    .header('Cross-Origin-Resource-Policy', 'cross-origin')
+    .send(result.buffer)
 }
 
 export async function uploadRoutes(app: FastifyInstance) {
@@ -58,18 +77,13 @@ export async function uploadRoutes(app: FastifyInstance) {
     return reply.status(201).send({ item: uploaded })
   })
 
+  app.get('/file', async (request, reply) => {
+    const { key } = fileQuerySchema.parse(request.query)
+    return sendStoredImage(reply, key)
+  })
+
   app.get('/files/*', async (request, reply) => {
     const key = (request.params as { '*': string })['*']
-    const result = await getImageStream(key)
-
-    if (!result) {
-      return reply.status(404).send({ message: 'Arquivo nao encontrado' })
-    }
-
-    return reply
-      .header('Content-Type', result.contentType)
-      .header('Cache-Control', 'public, max-age=31536000, immutable')
-      .header('Cross-Origin-Resource-Policy', 'cross-origin')
-      .send(result.stream)
+    return sendStoredImage(reply, key)
   })
 }

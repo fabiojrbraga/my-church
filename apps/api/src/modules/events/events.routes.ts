@@ -10,7 +10,7 @@ import {
   RegistrationStatus,
   UserRole,
 } from '@my-church/database'
-import { deleteImageByUrl } from '../../services/storage.service.js'
+import { deleteImageByUrl, normalizeStoredImageUrl } from '../../services/storage.service.js'
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from '../../shared/errors.js'
 
 const eventManagementRoles = [
@@ -468,7 +468,7 @@ function serializeAdminEvent(event: EventWithRelations) {
     location: event.location,
     startDate: event.startDate,
     endDate: event.endDate,
-    coverImageUrl: event.coverImageUrl,
+    coverImageUrl: normalizeStoredImageUrl(event.coverImageUrl),
     status: event.status,
     maxCapacity: event.maxCapacity,
     registrationFee: fee,
@@ -488,7 +488,10 @@ function serializeAdminEvent(event: EventWithRelations) {
           expiresAt: event.pixAddress.expiresAt,
         }
       : null,
-    images: event.images,
+    images: event.images.map((image) => ({
+      ...image,
+      url: normalizeStoredImageUrl(image.url) ?? image.url,
+    })),
     counts: {
       total: stats.total,
       confirmed: stats.confirmed,
@@ -517,7 +520,7 @@ function serializePublicEvent(event: EventWithRelations, options: { includeDetai
     location: event.location,
     startDate: event.startDate,
     endDate: event.endDate,
-    coverImageUrl: event.coverImageUrl,
+    coverImageUrl: normalizeStoredImageUrl(event.coverImageUrl),
     status: event.status,
     maxCapacity: event.maxCapacity,
     registrationFee: fee,
@@ -538,7 +541,10 @@ function serializePublicEvent(event: EventWithRelations, options: { includeDetai
 
   return {
     ...base,
-    images: event.images,
+    images: event.images.map((image) => ({
+      ...image,
+      url: normalizeStoredImageUrl(image.url) ?? image.url,
+    })),
     pixAddress: fee && fee > 0 ? getActivePublicPix(event.pixAddress) : null,
   }
 }
