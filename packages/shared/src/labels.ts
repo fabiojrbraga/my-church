@@ -137,6 +137,18 @@ export const labels = {
     CLOSED: 'Fechada',
   },
 
+  statusLancamentoConciliacao: {
+    DRAFT: 'Rascunho',
+    READY: 'Pronto',
+    COMMITTED: 'Efetivado',
+  },
+
+  tipoArquivoConciliacao: {
+    OFX_STATEMENT: 'Extrato OFX',
+    RECONCILED_REPORT: 'Arquivo Conciliado',
+    BANK_RECEIPT: 'Comprovante',
+  },
+
   diaDaSemana: {
     0: 'Domingo',
     1: 'Segunda-feira',

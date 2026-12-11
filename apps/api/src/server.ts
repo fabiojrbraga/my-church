@@ -12,7 +12,9 @@ import { branchRoutes } from './modules/branches/branches.routes.js'
 import { brandingRoutes } from './modules/branding/branding.routes.js'
 import { eventRoutes } from './modules/events/events.routes.js'
 import { memberRoutes } from './modules/members/members.routes.js'
+import { ministryRoutes } from './modules/ministries/ministries.routes.js'
 import { pixAddressRoutes } from './modules/pix/pix-addresses.routes.js'
+import { treasuryRoutes } from './modules/treasury/treasury.routes.js'
 import { uploadRoutes } from './modules/uploads/uploads.routes.js'
 
 const app = Fastify({
@@ -54,7 +56,9 @@ async function bootstrap() {
   await app.register(branchRoutes, { prefix: '/api/v1/branches' })
   await app.register(eventRoutes, { prefix: '/api/v1/events' })
   await app.register(memberRoutes, { prefix: '/api/v1/members' })
+  await app.register(ministryRoutes, { prefix: '/api/v1/ministries' })
   await app.register(pixAddressRoutes, { prefix: '/api/v1/pix-addresses' })
+  await app.register(treasuryRoutes, { prefix: '/api/v1/treasury' })
   await app.register(uploadRoutes, { prefix: '/api/v1/uploads' })
 
   // Healthcheck

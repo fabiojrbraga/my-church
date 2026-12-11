@@ -34,7 +34,37 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_FROM: z.string().optional(),
+
+  // Conciliacao / Tesouraria
+  DESC_TO_IGNORE_IN_OFX: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_SYSTEM_PROMPT: z.string().optional(),
+  OPENAI_MODEL: z.string().default('gpt-5.4-mini'),
+  OPENAI_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
+  TREASURY_AI_MAX_ROWS: z.coerce.number().int().positive().default(20),
+  TREASURY_AI_MAX_EXAMPLES: z.coerce.number().int().positive().default(4),
 })
+
+export function parseOfxIgnoredDescriptions(raw?: string): string[] {
+  const value = raw?.trim()
+  if (!value) return []
+
+  if (value.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(value)
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => String(item).trim()).filter(Boolean)
+      }
+    } catch {
+      return []
+    }
+  }
+
+  return value
+    .split('|')
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
 
 const parsed = envSchema.safeParse(process.env)
 

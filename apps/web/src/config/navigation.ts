@@ -92,7 +92,7 @@ export const navigationSections: NavigationSection[] = [
         label: 'Ministerios',
         description: 'Gestao de equipes, lideranca e atuacao por unidade.',
         icon: Church,
-        status: 'planned',
+        status: 'active',
         highlights: [
           'Vinculo de membros e lideres por ministerio.',
           'Estrutura reutilizavel para eventos e escalas.',
@@ -114,9 +114,9 @@ export const navigationSections: NavigationSection[] = [
       {
         to: '/tesouraria',
         label: 'Tesouraria',
-        description: 'Contas, categorias, lancamentos, dizimos e relatorios mensais.',
+        description: 'Contas, categorias, conciliacao bancaria e lancamentos.',
         icon: Wallet,
-        status: 'planned',
+        status: 'active',
         highlights: [
           'Base financeira completa ja mapeada no dominio.',
           'Estrutura para conciliacao, contratos e relatorios.',

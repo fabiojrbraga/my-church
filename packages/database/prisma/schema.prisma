@@ -149,6 +149,18 @@ enum ReconciliationStatus {
   CLOSED
 }
 
+enum ReconciliationEntryStatus {
+  DRAFT
+  READY
+  COMMITTED
+}
+
+enum ReconciliationFileKind {
+  OFX_STATEMENT
+  RECONCILED_REPORT
+  BANK_RECEIPT
+}
+
 enum NotificationChannel {
   EMAIL
   WHATSAPP
@@ -240,6 +252,8 @@ model Branch {
   contracts       RecurringContract[]
   boardMembers    BoardMember[]
   pixAddresses    PixAddress[]
+  reconciliationEntries ReconciliationEntry[]
+  reconciliationFiles   ReconciliationFile[]
 
   @@map("branches")
 }
@@ -305,6 +319,7 @@ model Person {
   availability    MemberAvailability[]
   outgoingRelationships PersonRelationship[] @relation("PersonRelationshipSource")
   incomingRelationships PersonRelationship[] @relation("PersonRelationshipTarget")
+  reconciliationEntries ReconciliationEntry[]
 
   @@map("persons")
 }
@@ -443,6 +458,8 @@ model Ministry {
 
   members     MinistryMember[]
   eventLinks  EventMinistry[]
+  transactions Transaction[]
+  reconciliationEntries ReconciliationEntry[]
 
   @@map("ministries")
 }
@@ -659,6 +676,8 @@ model FinancialAccount {
 
   transactions       Transaction[]
   reconciliations    BankReconciliation[]
+  reconciliationEntries ReconciliationEntry[]
+  reconciliationFiles   ReconciliationFile[]
 
   @@map("financial_accounts")
 }
@@ -674,6 +693,7 @@ model TransactionCategory {
   children TransactionCategory[] @relation("CategoryHierarchy")
 
   transactions Transaction[]
+  reconciliationEntries ReconciliationEntry[]
 
   @@map("transaction_categories")
 }
@@ -691,6 +711,8 @@ model Transaction {
   date         DateTime
   description  String
   personId     String?             // membro vinculado (dízimo, oferta)
+  ministryId   String?
+  ministry     Ministry?           @relation(fields: [ministryId], references: [id])
   contractId   String?             // contrato recorrente
   contract     RecurringContract?  @relation(fields: [contractId], references: [id])
   isReconciled Boolean             @default(false)
@@ -699,8 +721,9 @@ model Transaction {
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
 
-  tithe         Tithe?
-  namedOffering NamedOffering?
+  tithe               Tithe?
+  namedOffering       NamedOffering?
+  reconciliationEntry ReconciliationEntry?
 
   @@map("transactions")
 }
@@ -762,8 +785,81 @@ model BankReconciliation {
   notes     String?
   createdAt DateTime             @default(now())
 
+  files     ReconciliationFile[]
+
   @@unique([accountId, monthRef])
   @@map("bank_reconciliations")
+}
+
+model ReconciliationFile {
+  id                String                 @id @default(cuid())
+  branchId          String
+  branch            Branch                 @relation(fields: [branchId], references: [id])
+  accountId         String
+  account           FinancialAccount       @relation(fields: [accountId], references: [id])
+  reconciliationId  String?
+  reconciliation    BankReconciliation?    @relation(fields: [reconciliationId], references: [id], onDelete: SetNull)
+  kind              ReconciliationFileKind @default(OFX_STATEMENT)
+  fileName          String
+  storageKey        String
+  fileUrl           String
+  mimeType          String
+  fileSize          Int
+  fileHash          String
+  monthRef          String?
+  periodStart       DateTime?
+  periodEnd         DateTime?
+  importedRowsCount Int                    @default(0)
+  skippedRowsCount  Int                    @default(0)
+  uploadedById      String?
+  createdAt         DateTime               @default(now())
+
+  entries           ReconciliationEntry[]
+
+  @@index([branchId, accountId, createdAt])
+  @@index([branchId, fileHash])
+  @@map("reconciliation_files")
+}
+
+model ReconciliationEntry {
+  id                     String                    @id @default(cuid())
+  branchId               String
+  branch                 Branch                    @relation(fields: [branchId], references: [id])
+  accountId              String
+  account                FinancialAccount          @relation(fields: [accountId], references: [id])
+  importFileId           String?
+  importFile             ReconciliationFile?       @relation(fields: [importFileId], references: [id], onDelete: SetNull)
+  personId               String?
+  person                 Person?                   @relation(fields: [personId], references: [id])
+  categoryId             String?
+  category               TransactionCategory?      @relation(fields: [categoryId], references: [id])
+  ministryId             String?
+  ministry               Ministry?                 @relation(fields: [ministryId], references: [id])
+  description            String
+  amount                 Decimal                   @db.Decimal(15, 2)
+  date                   DateTime
+  notes                  String?
+  statementDescription   String?
+  statementDirection     TransactionType?
+  statementFitId         String?
+  splitGroupId           String?
+  originalFitId          String?
+  originalAmount         Decimal?                  @db.Decimal(15, 2)
+  splitVersion           Int                       @default(0)
+  status                 ReconciliationEntryStatus @default(DRAFT)
+  committedAt            DateTime?
+  committedById          String?
+  committedTransactionId String?                   @unique
+  committedTransaction   Transaction?              @relation(fields: [committedTransactionId], references: [id])
+  createdById            String?
+  createdAt              DateTime                  @default(now())
+  updatedAt              DateTime                  @updatedAt
+
+  @@unique([branchId, accountId, statementFitId])
+  @@index([branchId, accountId, date])
+  @@index([splitGroupId])
+  @@index([branchId, accountId, originalFitId])
+  @@map("reconciliation_entries")
 }
 
 model MonthlyReport {

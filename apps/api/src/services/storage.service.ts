@@ -11,6 +11,7 @@ export const ALLOWED_UPLOAD_FOLDERS = [
   'branding',
   'pix',
   'members',
+  'ministries',
 ] as const
 
 export type UploadFolder = (typeof ALLOWED_UPLOAD_FOLDERS)[number]
