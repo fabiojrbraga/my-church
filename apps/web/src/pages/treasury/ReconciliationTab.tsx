@@ -26,6 +26,14 @@ import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { parseOfxTransactions, readOfxFileWithEncodingFallback } from './ofxParser'
 import { exportReconciliationCsv } from './reconciliationExport'
+import {
+  clearReconciliationDrafts,
+  getDraftStorageKey,
+  loadReconciliationDrafts,
+  loadReconciliationPrefs,
+  persistReconciliationDrafts,
+  persistReconciliationPrefs,
+} from './reconciliationStorage'
 import type {
   AiSuggestionItem,
   ApiReconciliationEntry,
@@ -118,6 +126,8 @@ export function ReconciliationTab({
 }: ReconciliationTabProps) {
   const queryClient = useQueryClient()
   const ofxInputRef = useRef<HTMLInputElement | null>(null)
+  const hydratedStorageKeyRef = useRef<string | null>(null)
+  const hydratedPrefsBranchRef = useRef<string | null>(null)
 
   const [accountId, setAccountId] = useState('')
   const [monthFilter, setMonthFilter] = useState(() => formatMonthValue(new Date()))
@@ -155,6 +165,27 @@ export function ReconciliationTab({
   const aiStatus = lookups?.config.ai
 
   useEffect(() => {
+    if (!branchId) return
+    if (hydratedPrefsBranchRef.current !== branchId) {
+      const prefs = loadReconciliationPrefs(branchId)
+      if (typeof prefs.monthFilter === 'string') setMonthFilter(prefs.monthFilter)
+      if (typeof prefs.showSaved === 'boolean') setShowSaved(prefs.showSaved)
+      if (typeof prefs.showCommitted === 'boolean') setShowCommitted(prefs.showCommitted)
+
+      if (prefs.accountId && accounts.some((a) => a.id === prefs.accountId)) {
+        setAccountId(prefs.accountId)
+      } else if (accounts.length > 0) {
+        setAccountId(accounts[0].id)
+      } else {
+        setAccountId('')
+      }
+
+      if (accounts.length > 0 || lookups) {
+        hydratedPrefsBranchRef.current = branchId
+      }
+      return
+    }
+
     if (accounts.length === 0) {
       setAccountId('')
       return
@@ -163,17 +194,72 @@ export function ReconciliationTab({
     if (!accountId || !accounts.some((a) => a.id === accountId)) {
       setAccountId(accounts[0].id)
     }
-  }, [accounts, accountId])
+  }, [branchId, accounts, accountId, lookups])
 
-  // Clear unsaved drafts when switching account/branch
   useEffect(() => {
-    setUnsavedRows([])
-    setEditedByDbId({})
-    setHiddenDbIds(new Set())
-    setUnsavedSplitBackupByGroup({})
+    if (!branchId || hydratedPrefsBranchRef.current !== branchId) return
+    persistReconciliationPrefs(branchId, {
+      accountId: accountId || undefined,
+      monthFilter,
+      showSaved,
+      showCommitted,
+    })
+  }, [branchId, accountId, monthFilter, showSaved, showCommitted])
+
+  // Hydrate unsaved drafts from localStorage when switching branch/account
+  useEffect(() => {
+    if (!branchId || !accountId) {
+      hydratedStorageKeyRef.current = null
+      setUnsavedRows([])
+      setEditedByDbId({})
+      setHiddenDbIds(new Set())
+      setUnsavedSplitBackupByGroup({})
+      setSelectedClientIds(new Set())
+      setAiSuggestions([])
+      return
+    }
+
+    const storageKey = getDraftStorageKey(branchId, accountId)
+    const drafts = loadReconciliationDrafts(branchId, accountId)
+
+    setUnsavedRows(drafts.unsavedRows)
+    setEditedByDbId(drafts.editedByDbId)
+    setHiddenDbIds(new Set(drafts.hiddenDbIds))
+    setUnsavedSplitBackupByGroup(drafts.unsavedSplitBackupByGroup)
     setSelectedClientIds(new Set())
     setAiSuggestions([])
+    hydratedStorageKeyRef.current = storageKey
+
+    const restoredCount =
+      drafts.unsavedRows.length + Object.keys(drafts.editedByDbId).length
+    if (restoredCount > 0) {
+      setFeedback({
+        type: 'info',
+        message: `${restoredCount} linha(s) local(is) nao salva(s) restaurada(s).`,
+      })
+    }
   }, [branchId, accountId])
+
+  // Persist unsaved drafts to localStorage whenever draft state changes
+  useEffect(() => {
+    if (!branchId || !accountId) return
+    const currentKey = getDraftStorageKey(branchId, accountId)
+    if (hydratedStorageKeyRef.current !== currentKey) return
+
+    persistReconciliationDrafts(branchId, accountId, {
+      unsavedRows,
+      editedByDbId,
+      hiddenDbIds: [...hiddenDbIds],
+      unsavedSplitBackupByGroup,
+    })
+  }, [
+    branchId,
+    accountId,
+    unsavedRows,
+    editedByDbId,
+    hiddenDbIds,
+    unsavedSplitBackupByGroup,
+  ])
 
   const { dateFrom, dateTo } = useMemo(() => getMonthRange(monthFilter), [monthFilter])
 
@@ -198,6 +284,32 @@ export function ReconciliationTab({
   })
 
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+
+  // Prune local overrides for DB rows that are already COMMITTED on the server
+  useEffect(() => {
+    const dbItems = entriesQuery.data?.items
+    if (!dbItems) return
+    const committedIds = new Set(
+      dbItems.filter((item) => item.status === 'COMMITTED').map((item) => item.id),
+    )
+    if (committedIds.size === 0) return
+
+    setEditedByDbId((prev) => {
+      const hasStale = Object.keys(prev).some((id) => committedIds.has(id))
+      if (!hasStale) return prev
+      const next = { ...prev }
+      committedIds.forEach((id) => delete next[id])
+      return next
+    })
+
+    setHiddenDbIds((prev) => {
+      const hasStale = [...prev].some((id) => committedIds.has(id))
+      if (!hasStale) return prev
+      const next = new Set(prev)
+      committedIds.forEach((id) => next.delete(id))
+      return next
+    })
+  }, [entriesQuery.data?.items])
 
   const allRows = useMemo(() => {
     const dbItems = (entriesQuery.data?.items ?? [])
@@ -1064,15 +1176,49 @@ export function ReconciliationTab({
               </label>
             </div>
 
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => invalidateEntries()}
-            >
-              <RefreshCcw className="h-3.5 w-3.5" />
-              Recarregar
-            </Button>
+            <div className="flex items-center gap-2">
+              {(unsavedRows.length > 0 ||
+                Object.keys(editedByDbId).length > 0 ||
+                hiddenDbIds.size > 0) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive hover:bg-destructive/10"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        'Descartar todas as linhas nao salvas e edicoes locais desta conta?',
+                      )
+                    ) {
+                      clearReconciliationDrafts(branchId, accountId)
+                      setUnsavedRows([])
+                      setEditedByDbId({})
+                      setHiddenDbIds(new Set())
+                      setUnsavedSplitBackupByGroup({})
+                      setSelectedClientIds(new Set())
+                      setFeedback({
+                        type: 'info',
+                        message: 'Rascunhos locais descartados.',
+                      })
+                    }
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Descartar rascunhos locais
+                </Button>
+              )}
+
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => invalidateEntries()}
+              >
+                <RefreshCcw className="h-3.5 w-3.5" />
+                Recarregar
+              </Button>
+            </div>
           </div>
 
           {/* Optional AI Panel */}
