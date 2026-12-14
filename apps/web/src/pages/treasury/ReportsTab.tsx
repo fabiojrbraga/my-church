@@ -130,17 +130,29 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
     if (!branchId || generatingPdfMonth) return
     setFeedback(null)
     setGeneratingPdfMonth(targetMonthRef)
+
+    // Abre a aba sincronamente durante o clique para evitar bloqueio de popup após o await
+    const previewWindow = window.open('', '_blank')
+    if (previewWindow) {
+      previewWindow.document.title = `Relatorio Financeiro ${targetMonthRef}`
+      previewWindow.document.body.innerHTML =
+        '<p style="font-family:sans-serif;padding:24px;color:#334155;">Gerando relatório financeiro em PDF...</p>'
+    }
+
     try {
       const response = await api.get<OfficialMonthlyReportResponse>(
         '/treasury/reports/official-monthly',
         { params: { branchId, monthRef: targetMonthRef } },
       )
-      await generateOfficialFinancialReportPdf(response.data)
+      await generateOfficialFinancialReportPdf(response.data, { targetWindow: previewWindow })
       setFeedback({
         type: 'success',
-        message: `PDF oficial de ${formatMonthRefLabel(targetMonthRef)} gerado com sucesso.`,
+        message: `PDF oficial de ${formatMonthRefLabel(targetMonthRef)} aberto em nova aba.`,
       })
     } catch (err) {
+      if (previewWindow && !previewWindow.closed) {
+        previewWindow.close()
+      }
       setFeedback({ type: 'error', message: getApiErrorMessage(err) })
     } finally {
       setGeneratingPdfMonth(null)
@@ -764,7 +776,7 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
                               disabled={!branchId || Boolean(generatingPdfMonth)}
                               loading={generatingPdfMonth === report.monthRef}
                               onClick={() => void handleExportOfficialPdf(report.monthRef)}
-                              title={`Baixar PDF oficial de ${report.monthRef}`}
+                              title={`Visualizar PDF oficial de ${report.monthRef}`}
                             >
                               <FileDown className="h-3.5 w-3.5" />
                               PDF

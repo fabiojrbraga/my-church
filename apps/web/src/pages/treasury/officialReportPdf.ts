@@ -65,7 +65,14 @@ async function loadLogoPngDataUrl(url: string | null): Promise<LoadedLogoImage |
   }
 }
 
-export async function generateOfficialFinancialReportPdf(report: OfficialMonthlyReportResponse) {
+export interface OfficialPdfExportOptions {
+  targetWindow?: Window | null
+}
+
+export async function generateOfficialFinancialReportPdf(
+  report: OfficialMonthlyReportResponse,
+  options?: OfficialPdfExportOptions,
+) {
   const [{ jsPDF }, logo] = await Promise.all([
     import('jspdf'),
     loadLogoPngDataUrl(report.header.logoUrl),
@@ -75,6 +82,9 @@ export async function generateOfficialFinancialReportPdf(report: OfficialMonthly
     orientation: 'portrait',
     unit: 'mm',
     format: 'a4',
+  })
+  doc.setProperties({
+    title: `Relatorio Financeiro ${report.monthRef}`,
   })
 
   const marginLeft = 10
@@ -412,5 +422,19 @@ export async function generateOfficialFinancialReportPdf(report: OfficialMonthly
     doc.text(`${page}  /  ${totalPages}`, 194, 287, { align: 'right' })
   }
 
-  doc.save(`relatorio-financeiro-${report.monthRef}.pdf`)
+  const pdfBlob = doc.output('blob')
+  const blobUrl = URL.createObjectURL(pdfBlob)
+
+  if (options?.targetWindow && !options.targetWindow.closed) {
+    options.targetWindow.location.replace(blobUrl)
+  } else {
+    const opened = window.open(blobUrl, '_blank', 'noopener,noreferrer')
+    if (!opened) {
+      doc.save(`relatorio-financeiro-${report.monthRef}.pdf`)
+    }
+  }
+
+  window.setTimeout(() => {
+    URL.revokeObjectURL(blobUrl)
+  }, 5 * 60 * 1000)
 }
