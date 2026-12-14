@@ -2162,14 +2162,10 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
       string,
       { categoryId: string; categoryName: string; amount: number }
     >()
-    const analyticalIncomes: Array<{
-      id: string
-      kind: 'ANALYTICAL'
-      categoryName: string
-      description: string
-      date: string
-      amount: number
-    }> = []
+    const analyticalIncomeMap = new Map<
+      string,
+      { id: string; categoryName: string; description: string; amount: number }
+    >()
 
     const eventualExpenses: Array<{
       id: string
@@ -2212,14 +2208,16 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
       if (tx.type === TransactionType.INCOME) {
         incomeTotal += amount
         if (tx.category.isAnalyticalInReport) {
-          analyticalIncomes.push({
-            id: tx.id,
-            kind: 'ANALYTICAL',
+          const cleanDesc = tx.description.trim().replace(/\s+/g, ' ')
+          const groupKey = `${tx.categoryId}::${cleanDesc.toUpperCase()}`
+          const current = analyticalIncomeMap.get(groupKey) ?? {
+            id: groupKey,
             categoryName: tx.category.name,
-            description: tx.description,
-            date: toIsoDate(tx.date),
-            amount: roundCurrency(amount),
-          })
+            description: cleanDesc,
+            amount: 0,
+          }
+          current.amount += amount
+          analyticalIncomeMap.set(groupKey, current)
         } else {
           const current = syntheticIncomeMap.get(tx.categoryId) ?? {
             categoryId: tx.categoryId,
@@ -2271,13 +2269,20 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
         amount: roundCurrency(item.amount),
       }))
 
-    analyticalIncomes.sort((a, b) => {
-      const catCmp = a.categoryName.localeCompare(b.categoryName, 'pt-BR')
-      if (catCmp !== 0) return catCmp
-      const dateCmp = a.date.localeCompare(b.date)
-      if (dateCmp !== 0) return dateCmp
-      return a.id.localeCompare(b.id)
-    })
+    const analyticalIncomes = [...analyticalIncomeMap.values()]
+      .sort((a, b) => {
+        const catCmp = a.categoryName.localeCompare(b.categoryName, 'pt-BR')
+        if (catCmp !== 0) return catCmp
+        return a.description.localeCompare(b.description, 'pt-BR')
+      })
+      .map((item) => ({
+        id: item.id,
+        kind: 'ANALYTICAL' as const,
+        categoryName: item.categoryName,
+        description: item.description,
+        date: null,
+        amount: roundCurrency(item.amount),
+      }))
 
     const sortExpenses = (a: (typeof eventualExpenses)[number], b: (typeof eventualExpenses)[number]) => {
       const dateCmp = a.date.localeCompare(b.date)

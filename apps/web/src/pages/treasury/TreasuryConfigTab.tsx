@@ -451,7 +451,7 @@ export function TreasuryConfigTab({
                       checked={catIsAnalytical}
                       onChange={(e) => setCatIsAnalytical(e.target.checked)}
                     />
-                    Detalhar lancamentos individuais no PDF oficial
+                    Detalhar agrupado por descricao no PDF oficial
                   </label>
                 )}
 
