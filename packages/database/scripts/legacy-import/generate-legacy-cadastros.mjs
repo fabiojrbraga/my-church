@@ -556,11 +556,19 @@ function main() {
   writeSqlFile('05_families_and_relationships.sql', famLines)
 
   // ── 06_board_members.sql ────────────────────────────────────
+  const ensureBoardRoleEnumSql = [
+    'ALTER TYPE "BoardRole" ADD VALUE IF NOT EXISTS \'SECOND_VICE_PRESIDENT\';',
+    'ALTER TYPE "BoardRole" ADD VALUE IF NOT EXISTS \'SECOND_SECRETARY\';',
+    'ALTER TYPE "BoardRole" ADD VALUE IF NOT EXISTS \'SECOND_TREASURER\';',
+  ]
+
   const boardLines = [
     '-- ============================================================',
     '-- 06_board_members.sql — Diretoria (caddir)',
     '-- ATENCAO: Contem vinculos pessoais (LGPD). Nao versionar este arquivo.',
     '-- ============================================================',
+    '',
+    ...ensureBoardRoleEnumSql,
     '',
   ]
 
@@ -659,7 +667,8 @@ function main() {
   }
   metadataLines.push(
     '',
-    '-- Distingue 2o Vice-Presidente, 2o Secretario(a) e 2o Tesoureiro nos registros importados de caddir',
+    '-- Garante novos valores no enum BoardRole e distingue 2o Vice-Presidente, 2o Secretario(a) e 2o Tesoureiro',
+    ...ensureBoardRoleEnumSql,
     'UPDATE board_members SET role = \'SECOND_VICE_PRESIDENT\'::"BoardRole" WHERE id LIKE \'leg_bm_3_%\';',
     'UPDATE board_members SET role = \'SECOND_SECRETARY\'::"BoardRole" WHERE id LIKE \'leg_bm_5_%\';',
     'UPDATE board_members SET role = \'SECOND_TREASURER\'::"BoardRole" WHERE id LIKE \'leg_bm_7_%\';',
@@ -684,12 +693,20 @@ function main() {
     '-- Banco destino: PostgreSQL (MyChurch)',
     '-- ============================================================',
     '',
+    '-- Executa fora da transação (exigido pelo PostgreSQL antes de referenciar os novos valores)',
+    ...ensureBoardRoleEnumSql,
+    '',
     'BEGIN;',
     '',
   ]
 
   for (const f of orderedFiles) {
-    const content = fs.readFileSync(path.join(OUTPUT_DIR, f), 'utf8').trim()
+    const content = fs
+      .readFileSync(path.join(OUTPUT_DIR, f), 'utf8')
+      .split('\n')
+      .filter((line) => !line.startsWith('ALTER TYPE "BoardRole" ADD VALUE'))
+      .join('\n')
+      .trim()
     combinedLines.push(content, '')
   }
 
