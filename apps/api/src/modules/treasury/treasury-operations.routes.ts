@@ -2253,7 +2253,14 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
         select: { id: true, name: true, logoUrl: true },
       }),
       prisma.brandingSettings.findFirst({
-        select: { legalName: true, displayName: true, shortName: true, logoUrl: true, iconUrl: true },
+        select: {
+          legalName: true,
+          displayName: true,
+          shortName: true,
+          logoUrl: true,
+          logoDarkUrl: true,
+          iconUrl: true,
+        },
       }),
       resolveMonthlyOpeningBalance({
         branchId,
@@ -2469,7 +2476,10 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
       header: {
         organizationName,
         branchName: branch.name,
-        logoUrl: branch.logoUrl ?? branding?.iconUrl ?? branding?.logoUrl ?? null,
+        iconUrl: branding?.iconUrl ?? null,
+        logoUrl: branding?.logoUrl ?? null,
+        logoDarkUrl: branding?.logoDarkUrl ?? null,
+        branchLogoUrl: branch.logoUrl ?? null,
       },
       openingBalance: roundedOpening,
       openingBalanceSource: opening.source,

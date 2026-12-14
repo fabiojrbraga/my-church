@@ -265,7 +265,10 @@ export interface OfficialMonthlyReportResponse {
   header: {
     organizationName: string
     branchName: string
+    iconUrl: string | null
     logoUrl: string | null
+    logoDarkUrl: string | null
+    branchLogoUrl: string | null
   }
   openingBalance: number
   openingBalanceSource: OpeningBalanceSource

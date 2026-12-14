@@ -1,3 +1,4 @@
+import { api } from '@/lib/api'
 import type { OfficialMonthlyReportResponse } from './operationsTypes'
 
 function formatNumberBr(value: number) {
@@ -19,13 +20,20 @@ interface LoadedLogoImage {
   height: number
 }
 
-async function loadLogoPngDataUrl(url: string | null): Promise<LoadedLogoImage | null> {
-  if (!url) return null
+function getBrandingProxyUrl(rawUrl: string): string | null {
+  if (!/^https?:\/\//i.test(rawUrl)) return null
+  const apiBase = (api.defaults.baseURL ?? '/api/v1').replace(/\/$/, '')
+  return `${apiBase}/branding/asset?url=${encodeURIComponent(rawUrl)}`
+}
 
+async function tryLoadSingleLogo(sourceUrl: string): Promise<LoadedLogoImage | null> {
   try {
-    const resolvedUrl = /^https?:\/\//i.test(url)
-      ? url
-      : new URL(url.startsWith('/') ? url : `/${url}`, window.location.origin).toString()
+    const resolvedUrl = /^https?:\/\//i.test(sourceUrl)
+      ? sourceUrl
+      : new URL(
+          sourceUrl.startsWith('/') ? sourceUrl : `/${sourceUrl}`,
+          window.location.origin,
+        ).toString()
 
     const response = await fetch(resolvedUrl, { credentials: 'same-origin' })
     if (!response.ok) return null
@@ -42,14 +50,15 @@ async function loadLogoPngDataUrl(url: string | null): Promise<LoadedLogoImage |
         element.src = objectUrl
       })
 
-      const naturalWidth = img.naturalWidth || 120
-      const naturalHeight = img.naturalHeight || 120
+      const naturalWidth = img.naturalWidth || img.width || 128
+      const naturalHeight = img.naturalHeight || img.height || 128
       const canvas = document.createElement('canvas')
-      canvas.width = Math.max(naturalWidth, 160)
-      canvas.height = Math.max(Math.round((naturalHeight / naturalWidth) * canvas.width), 60)
+      canvas.width = Math.max(naturalWidth, 256)
+      canvas.height = Math.max(Math.round((naturalHeight / naturalWidth) * canvas.width), 64)
 
       const ctx = canvas.getContext('2d')
       if (!ctx) return null
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
 
       return {
@@ -65,6 +74,38 @@ async function loadLogoPngDataUrl(url: string | null): Promise<LoadedLogoImage |
   }
 }
 
+async function loadFirstAvailableLogo(header: OfficialMonthlyReportResponse['header']): Promise<LoadedLogoImage | null> {
+  const candidates: Array<{ url: string | null | undefined; useProxy: boolean }> = [
+    { url: header.iconUrl, useProxy: true },
+    { url: header.logoUrl, useProxy: true },
+    { url: header.logoDarkUrl, useProxy: true },
+    { url: header.branchLogoUrl, useProxy: false },
+    { url: '/favicon.svg', useProxy: false },
+  ]
+
+  const tried = new Set<string>()
+  for (const candidate of candidates) {
+    const raw = candidate.url?.trim()
+    if (!raw) continue
+
+    const urlsToTry: string[] = []
+    if (candidate.useProxy) {
+      const proxyUrl = getBrandingProxyUrl(raw)
+      if (proxyUrl) urlsToTry.push(proxyUrl)
+    }
+    urlsToTry.push(raw)
+
+    for (const url of urlsToTry) {
+      if (tried.has(url)) continue
+      tried.add(url)
+      const loaded = await tryLoadSingleLogo(url)
+      if (loaded) return loaded
+    }
+  }
+
+  return null
+}
+
 export interface OfficialPdfExportOptions {
   targetWindow?: Window | null
 }
@@ -75,7 +116,7 @@ export async function generateOfficialFinancialReportPdf(
 ) {
   const [{ jsPDF }, logo] = await Promise.all([
     import('jspdf'),
-    loadLogoPngDataUrl(report.header.logoUrl),
+    loadFirstAvailableLogo(report.header),
   ])
 
   const doc = new jsPDF({
@@ -98,13 +139,13 @@ export async function generateOfficialFinancialReportPdf(
 
   const drawPageHeader = () => {
     if (logo) {
-      const maxW = 22
-      const maxH = 13
+      const maxW = 18
+      const maxH = 14
       const ratio = Math.min(maxW / logo.width, maxH / logo.height)
       const drawW = logo.width * ratio
       const drawH = logo.height * ratio
       try {
-        doc.addImage(logo.dataUrl, 'PNG', 12, 10 + (maxH - drawH) / 2, drawW, drawH)
+        doc.addImage(logo.dataUrl, 'PNG', 12, 9.5 + (maxH - drawH) / 2, drawW, drawH)
       } catch {
         // Ignora caso a imagem não possa ser incorporada
       }

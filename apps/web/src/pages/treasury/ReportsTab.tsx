@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react'
 import { api } from '@/lib/api'
+import { useBranding } from '@/components/BrandingProvider'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -153,6 +154,7 @@ function CategoryBreakdownList({
 
 export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProps) {
   const queryClient = useQueryClient()
+  const branding = useBranding()
   const [monthRef, setMonthRef] = useState(getCurrentMonthRef())
   const [chartMode, setChartMode] = useState<ChartMode>('bar')
   const [manualOpeningBalance, setManualOpeningBalance] = useState('')
@@ -200,7 +202,16 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
           },
         },
       )
-      await generateOfficialFinancialReportPdf(response.data, { targetWindow: previewWindow })
+      const reportPayload: OfficialMonthlyReportResponse = {
+        ...response.data,
+        header: {
+          ...response.data.header,
+          iconUrl: response.data.header.iconUrl ?? branding.iconUrl ?? null,
+          logoUrl: response.data.header.logoUrl ?? branding.logoUrl ?? null,
+          logoDarkUrl: response.data.header.logoDarkUrl ?? branding.logoDarkUrl ?? null,
+        },
+      }
+      await generateOfficialFinancialReportPdf(reportPayload, { targetWindow: previewWindow })
       setFeedback({
         type: 'success',
         message: `PDF oficial de ${formatMonthRefLabel(targetMonthRef)} aberto em nova aba.`,

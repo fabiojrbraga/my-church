@@ -97,3 +97,21 @@ Para executar no PostgreSQL (após `00_run_all_cadastros.sql`):
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/database/scripts/legacy-import/generated/07_transactions_cadlan_2026.sql
 ```
+
+---
+
+## Saldos Iniciais e Fechamentos Mensais (`09_monthly_opening_balances_2026.sql`)
+
+Para ajustar o saldo inicial base da conta principal (`01/01/2026`) e gravar os fechamentos mensais (`monthly_reports` com `openingBalance` e `closingBalance` validados contra o sistema antigo):
+
+```bash
+node packages/database/scripts/legacy-import/generate-legacy-monthly-balances.mjs "C:/caminho/para/backup.sql.gz" --year=2026 --through-month=2026-11
+```
+
+Por padrão, o script fecha até o penúltimo mês disponível no backup (`2026-01` a `2026-11`), mantendo o mês corrente aberto (`2026-12` herdando automaticamente o saldo final de `2026-11`).
+
+Para aplicar no PostgreSQL (após `07_transactions_cadlan_2026.sql`):
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/database/scripts/legacy-import/generated/09_monthly_opening_balances_2026.sql
+```
