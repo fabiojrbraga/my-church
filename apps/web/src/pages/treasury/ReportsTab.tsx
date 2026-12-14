@@ -45,6 +45,7 @@ import {
   shiftMonthRef,
   type CategoryBreakdownItem,
   type OfficialMonthlyReportResponse,
+  type OpeningBalanceSource,
   type ReportsOverviewResponse,
 } from './operationsTypes'
 import { generateOfficialFinancialReportPdf } from './officialReportPdf'
@@ -67,6 +68,38 @@ function formatCompactBrl(value: number) {
     return `R$ ${(value / 1_000).toFixed(1)}k`
   }
   return `R$ ${value}`
+}
+
+function parsePtBrNumber(raw: string): number | null {
+  const cleaned = raw.replace(/R\$/gi, '').replace(/\s+/g, '').trim()
+  if (!cleaned) return null
+  const normalized = cleaned.includes(',')
+    ? cleaned.replace(/\./g, '').replace(',', '.')
+    : cleaned
+  if (!/^-?\d+(\.\d{1,2})?$/.test(normalized)) {
+    const parsed = Number(normalized)
+    if (!Number.isFinite(parsed)) return null
+    return Number(parsed.toFixed(2))
+  }
+  const parsed = Number(normalized)
+  return Number.isFinite(parsed) ? Number(parsed.toFixed(2)) : null
+}
+
+function formatOpeningBalanceSourceLabel(
+  source: OpeningBalanceSource,
+  sourceMonthRef: string | null,
+) {
+  switch (source) {
+    case 'MANUAL_OVERRIDE':
+      return 'Informado manualmente'
+    case 'CURRENT_CLOSURE':
+      return 'Travado no fechamento'
+    case 'PREVIOUS_CLOSURE':
+      return sourceMonthRef ? `Herdado de ${sourceMonthRef}` : 'Herdado do fechamento anterior'
+    case 'ACCOUNTS_CALCULATION':
+    default:
+      return 'Calculado pelas contas'
+  }
 }
 
 function CategoryBreakdownList({
@@ -122,13 +155,30 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
   const queryClient = useQueryClient()
   const [monthRef, setMonthRef] = useState(getCurrentMonthRef())
   const [chartMode, setChartMode] = useState<ChartMode>('bar')
+  const [manualOpeningBalance, setManualOpeningBalance] = useState('')
   const [closureNotes, setClosureNotes] = useState('')
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null)
   const [generatingPdfMonth, setGeneratingPdfMonth] = useState<string | null>(null)
 
+  useEffect(() => {
+    setManualOpeningBalance('')
+  }, [branchId, monthRef])
+
   async function handleExportOfficialPdf(targetMonthRef: string) {
     if (!branchId || generatingPdfMonth) return
     setFeedback(null)
+
+    const trimmedManual = manualOpeningBalance.trim()
+    const manualValue =
+      targetMonthRef === monthRef && trimmedManual ? parsePtBrNumber(trimmedManual) : null
+    if (targetMonthRef === monthRef && trimmedManual && manualValue === null) {
+      setFeedback({
+        type: 'error',
+        message: 'Saldo inicial manual invalido. Informe um valor numerico (ex.: 175521,91).',
+      })
+      return
+    }
+
     setGeneratingPdfMonth(targetMonthRef)
 
     // Abre a aba sincronamente durante o clique para evitar bloqueio de popup após o await
@@ -142,7 +192,13 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
     try {
       const response = await api.get<OfficialMonthlyReportResponse>(
         '/treasury/reports/official-monthly',
-        { params: { branchId, monthRef: targetMonthRef } },
+        {
+          params: {
+            branchId,
+            monthRef: targetMonthRef,
+            ...(manualValue !== null ? { openingBalance: manualValue } : {}),
+          },
+        },
       )
       await generateOfficialFinancialReportPdf(response.data, { targetWindow: previewWindow })
       setFeedback({
@@ -176,15 +232,21 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
     setClosureNotes(currentClosure?.notes ?? '')
   }, [currentClosure?.id, currentClosure?.notes, monthRef])
 
+  const parsedManualOpening = manualOpeningBalance.trim()
+    ? parsePtBrNumber(manualOpeningBalance)
+    : null
+
   const closeMonthMutation = useMutation({
     mutationFn: () =>
       api.post('/treasury/reports/close-month', {
         branchId,
         monthRef,
+        ...(parsedManualOpening !== null ? { openingBalance: parsedManualOpening } : {}),
         notes: closureNotes.trim() || null,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['treasury-reports'] })
+      setManualOpeningBalance('')
       setFeedback({
         type: 'success',
         message: currentClosure
@@ -200,6 +262,7 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['treasury-reports'] })
       setClosureNotes('')
+      setManualOpeningBalance('')
       setFeedback({
         type: 'success',
         message: 'Fechamento mensal removido (mes reaberto).',
@@ -214,6 +277,14 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
     incomeTotal: 0,
     expenseTotal: 0,
     balance: 0,
+    openingBalance: 0,
+    openingBalanceSource: 'ACCOUNTS_CALCULATION' as OpeningBalanceSource,
+    openingBalanceSourceMonthRef: null,
+    calculatedOpeningBalance: 0,
+    accountsInitialBalanceSum: 0,
+    officialIncomeTotal: 0,
+    officialExpenseTotal: 0,
+    closingBalance: 0,
     transactionCount: 0,
     reconciledCount: 0,
     pendingReconciliationCount: 0,
@@ -222,10 +293,22 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
   const series = data?.monthlySeries ?? []
   const closedMonths = data?.closedMonths ?? []
 
+  const effectiveOpeningBalance =
+    parsedManualOpening !== null ? parsedManualOpening : selected.openingBalance
+  const effectiveOpeningSource: OpeningBalanceSource =
+    parsedManualOpening !== null ? 'MANUAL_OVERRIDE' : selected.openingBalanceSource
+  const effectiveOfficialPeriodBalance = Number(
+    (selected.officialIncomeTotal - selected.officialExpenseTotal).toFixed(2),
+  )
+  const effectiveClosingBalance = Number(
+    (effectiveOpeningBalance + effectiveOfficialPeriodBalance).toFixed(2),
+  )
+
   const snapshotDiffers = Boolean(
     currentClosure &&
-      (Math.abs(currentClosure.incomeTotal - selected.incomeTotal) > 0.009 ||
-        Math.abs(currentClosure.expenseTotal - selected.expenseTotal) > 0.009),
+      (Math.abs(currentClosure.incomeTotal - selected.officialIncomeTotal) > 0.009 ||
+        Math.abs(currentClosure.expenseTotal - selected.officialExpenseTotal) > 0.009 ||
+        Math.abs(currentClosure.openingBalance - effectiveOpeningBalance) > 0.009),
   )
 
   return (
@@ -602,27 +685,88 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor="opening-balance-input">Saldo inicial da competencia (R$)</Label>
+                <Badge variant={effectiveOpeningSource === 'MANUAL_OVERRIDE' ? 'warning' : 'secondary'}>
+                  {formatOpeningBalanceSourceLabel(
+                    effectiveOpeningSource,
+                    selected.openingBalanceSourceMonthRef,
+                  )}
+                </Badge>
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="opening-balance-input"
+                  value={manualOpeningBalance}
+                  onChange={(e) => setManualOpeningBalance(e.target.value)}
+                  placeholder={selected.openingBalance.toFixed(2).replace('.', ',')}
+                />
+                {manualOpeningBalance.trim().length > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setManualOpeningBalance('')}
+                  >
+                    Usar automatico
+                  </Button>
+                )}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Automatico: {formatCurrency(selected.openingBalance)} (calculado pelas contas:{' '}
+                {formatCurrency(selected.calculatedOpeningBalance)}). Preencha acima apenas se precisar
+                ajustar manualmente o PDF e o fechamento deste mes.
+              </p>
+            </div>
+
+            {selected.openingBalanceSource === 'ACCOUNTS_CALCULATION' &&
+              selected.accountsInitialBalanceSum === 0 &&
+              !manualOpeningBalance.trim() && (
+                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">
+                  O saldo inicial base das contas bancarias esta em <strong>R$ 0,00</strong>. Voce pode
+                  ajustar o saldo inicial da conta em <strong>Contas e categorias</strong> ou digitar o
+                  saldo inicial deste mes no campo acima.
+                </div>
+              )}
+
             <div className="rounded-2xl border border-border/60 bg-surface/60 p-4 space-y-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Receitas apuradas</span>
-                <span className="font-semibold text-success">
-                  {formatCurrency(selected.incomeTotal)}
+                <span className="text-muted-foreground">Saldo inicial</span>
+                <span className="font-semibold text-foreground">
+                  {formatCurrency(effectiveOpeningBalance)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Despesas apuradas</span>
+                <span className="text-muted-foreground">Receitas oficiais</span>
+                <span className="font-semibold text-success">
+                  {formatCurrency(selected.officialIncomeTotal)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Despesas oficiais</span>
                 <span className="font-semibold text-destructive">
-                  {formatCurrency(selected.expenseTotal)}
+                  {formatCurrency(selected.officialExpenseTotal)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Resultado do mes</span>
+                <span
+                  className={`font-semibold ${
+                    effectiveOfficialPeriodBalance >= 0 ? 'text-primary' : 'text-destructive'
+                  }`}
+                >
+                  {formatCurrency(effectiveOfficialPeriodBalance)}
                 </span>
               </div>
               <div className="flex justify-between border-t border-border/60 pt-2">
-                <span className="font-semibold text-foreground">Saldo do mes</span>
+                <span className="font-semibold text-foreground">Saldo final oficial</span>
                 <span
                   className={`font-bold ${
-                    selected.balance >= 0 ? 'text-primary' : 'text-destructive'
+                    effectiveClosingBalance >= 0 ? 'text-primary' : 'text-destructive'
                   }`}
                 >
-                  {formatCurrency(selected.balance)}
+                  {formatCurrency(effectiveClosingBalance)}
                 </span>
               </div>
             </div>
@@ -637,10 +781,10 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
               >
                 {snapshotDiffers ? (
                   <>
-                    <strong>Atencao:</strong> houve movimentacoes apos o fechamento de{' '}
-                    {formatIsoDateBr(currentClosure.closedAt)} (saldo anterior:{' '}
-                    {formatCurrency(currentClosure.balance)}). Clique em atualizar fechamento para
-                    regravar o snapshot.
+                    <strong>Atencao:</strong> os valores ou saldo inicial diferem do fechamento de{' '}
+                    {formatIsoDateBr(currentClosure.closedAt)} (saldo final anterior:{' '}
+                    {formatCurrency(currentClosure.closingBalance)}). Clique em atualizar fechamento
+                    para regravar o snapshot.
                   </>
                 ) : (
                   <>
@@ -656,6 +800,14 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
               onSubmit={(e) => {
                 e.preventDefault()
                 setFeedback(null)
+                if (manualOpeningBalance.trim() && parsedManualOpening === null) {
+                  setFeedback({
+                    type: 'error',
+                    message:
+                      'Saldo inicial manual invalido. Informe um valor numerico (ex.: 175521,91).',
+                  })
+                  return
+                }
                 closeMonthMutation.mutate()
               }}
             >
@@ -718,13 +870,14 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
               </div>
             ) : (
               <div className="overflow-x-auto rounded-2xl border border-border/60">
-                <table className="w-full min-w-[600px] text-left text-sm">
+                <table className="w-full min-w-[760px] text-left text-sm">
                   <thead className="border-b border-border/60 bg-surface/80 text-xs uppercase tracking-wider text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3 font-semibold">Competencia</th>
+                      <th className="px-4 py-3 text-right font-semibold">Saldo inicial</th>
                       <th className="px-4 py-3 text-right font-semibold">Receitas</th>
                       <th className="px-4 py-3 text-right font-semibold">Despesas</th>
-                      <th className="px-4 py-3 text-right font-semibold">Saldo</th>
+                      <th className="px-4 py-3 text-right font-semibold">Saldo final</th>
                       <th className="px-4 py-3 font-semibold">Fechado em</th>
                       <th className="px-4 py-3 text-right font-semibold">Acoes</th>
                     </tr>
@@ -751,6 +904,9 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
                             </p>
                           )}
                         </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right text-muted-foreground">
+                          {formatCurrency(report.openingBalance)}
+                        </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right text-success">
                           {formatCurrency(report.incomeTotal)}
                         </td>
@@ -759,10 +915,10 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
                         </td>
                         <td
                           className={`whitespace-nowrap px-4 py-3 text-right font-semibold ${
-                            report.balance >= 0 ? 'text-foreground' : 'text-destructive'
+                            report.closingBalance >= 0 ? 'text-foreground' : 'text-destructive'
                           }`}
                         >
-                          {formatCurrency(report.balance)}
+                          {formatCurrency(report.closingBalance)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
                           {formatIsoDateBr(report.closedAt)}

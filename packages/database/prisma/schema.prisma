@@ -919,15 +919,17 @@ model ReconciliationEntry {
 }
 
 model MonthlyReport {
-  id           String    @id @default(cuid())
-  branchId     String
-  monthRef     String    // "2025-01"
-  incomeTotal  Decimal   @db.Decimal(15, 2)
-  expenseTotal Decimal   @db.Decimal(15, 2)
-  balance      Decimal   @db.Decimal(15, 2)
-  closedAt     DateTime?
-  notes        String?
-  createdAt    DateTime  @default(now())
+  id             String    @id @default(cuid())
+  branchId       String
+  monthRef       String    // "2025-01"
+  openingBalance Decimal   @default(0) @db.Decimal(15, 2)
+  incomeTotal    Decimal   @db.Decimal(15, 2)
+  expenseTotal   Decimal   @db.Decimal(15, 2)
+  balance        Decimal   @db.Decimal(15, 2)
+  closingBalance Decimal   @default(0) @db.Decimal(15, 2)
+  closedAt       DateTime?
+  notes          String?
+  createdAt      DateTime  @default(now())
 
   @@unique([branchId, monthRef])
   @@map("monthly_reports")

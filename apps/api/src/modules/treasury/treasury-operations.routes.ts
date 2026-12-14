@@ -345,9 +345,15 @@ const reportsOverviewQuerySchema = z.object({
   monthRef: optionalMonthRefSchema,
 })
 
+const optionalOpeningBalanceSchema = z.preprocess((value) => {
+  if (value === '' || value === null || value === undefined) return undefined
+  return Number(value)
+}, z.number().finite().min(-999999999).max(999999999).optional())
+
 const closeMonthSchema = z.object({
   branchId: optionalStringSchema,
   monthRef: monthRefSchema,
+  openingBalance: optionalOpeningBalanceSchema,
   notes: nullableStringSchema(500),
 })
 
@@ -525,13 +531,21 @@ async function validateTransactionReferences(params: {
   return { account, category, person, ministry }
 }
 
+type OpeningBalanceSource =
+  | 'MANUAL_OVERRIDE'
+  | 'CURRENT_CLOSURE'
+  | 'PREVIOUS_CLOSURE'
+  | 'ACCOUNTS_CALCULATION'
+
 function serializeMonthlyReport(report: {
   id: string
   branchId: string
   monthRef: string
+  openingBalance: Prisma.Decimal
   incomeTotal: Prisma.Decimal
   expenseTotal: Prisma.Decimal
   balance: Prisma.Decimal
+  closingBalance: Prisma.Decimal
   closedAt: Date | null
   notes: string | null
   createdAt: Date
@@ -540,12 +554,113 @@ function serializeMonthlyReport(report: {
     id: report.id,
     branchId: report.branchId,
     monthRef: report.monthRef,
+    openingBalance: Number(report.openingBalance),
     incomeTotal: Number(report.incomeTotal),
     expenseTotal: Number(report.expenseTotal),
     balance: Number(report.balance),
+    closingBalance: Number(report.closingBalance),
     closedAt: report.closedAt,
     notes: report.notes,
     createdAt: report.createdAt,
+  }
+}
+
+async function resolveMonthlyOpeningBalance(params: {
+  branchId: string
+  monthRef: string
+  accountId?: string
+  openingBalanceOverride?: number
+}): Promise<{
+  openingBalance: number
+  source: OpeningBalanceSource
+  sourceMonthRef: string | null
+  calculatedOpeningBalance: number
+  accountsInitialBalanceSum: number
+}> {
+  const { branchId, monthRef, accountId, openingBalanceOverride } = params
+  const { start: monthStart } = getMonthBounds(monthRef)
+  const previousMonthRef = shiftMonthRef(monthRef, -1)
+
+  const [accounts, priorGrouped, currentClosure, previousClosure] = await Promise.all([
+    prisma.financialAccount.findMany({
+      where: {
+        branchId,
+        ...(accountId ? { id: accountId } : {}),
+      },
+      select: { initialBalance: true },
+    }),
+    prisma.transaction.groupBy({
+      by: ['type'],
+      where: {
+        branchId,
+        ...(accountId ? { accountId } : {}),
+        date: { lt: monthStart },
+        category: { showInOfficialReport: true },
+      },
+      _sum: { amount: true },
+    }),
+    !accountId
+      ? prisma.monthlyReport.findUnique({
+          where: { branchId_monthRef: { branchId, monthRef } },
+          select: { monthRef: true, openingBalance: true },
+        })
+      : Promise.resolve(null),
+    !accountId
+      ? prisma.monthlyReport.findUnique({
+          where: { branchId_monthRef: { branchId, monthRef: previousMonthRef } },
+          select: { monthRef: true, closingBalance: true },
+        })
+      : Promise.resolve(null),
+  ])
+
+  const accountsInitialBalanceSum = roundCurrency(
+    accounts.reduce((acc, account) => acc + Number(account.initialBalance), 0),
+  )
+
+  let calculated = accountsInitialBalanceSum
+  for (const row of priorGrouped) {
+    const value = Number(row._sum.amount ?? 0)
+    if (row.type === TransactionType.INCOME) calculated += value
+    else calculated -= value
+  }
+  const calculatedOpeningBalance = roundCurrency(calculated)
+
+  if (openingBalanceOverride !== undefined) {
+    return {
+      openingBalance: roundCurrency(openingBalanceOverride),
+      source: 'MANUAL_OVERRIDE',
+      sourceMonthRef: null,
+      calculatedOpeningBalance,
+      accountsInitialBalanceSum,
+    }
+  }
+
+  if (currentClosure) {
+    return {
+      openingBalance: roundCurrency(Number(currentClosure.openingBalance)),
+      source: 'CURRENT_CLOSURE',
+      sourceMonthRef: currentClosure.monthRef,
+      calculatedOpeningBalance,
+      accountsInitialBalanceSum,
+    }
+  }
+
+  if (previousClosure) {
+    return {
+      openingBalance: roundCurrency(Number(previousClosure.closingBalance)),
+      source: 'PREVIOUS_CLOSURE',
+      sourceMonthRef: previousClosure.monthRef,
+      calculatedOpeningBalance,
+      accountsInitialBalanceSum,
+    }
+  }
+
+  return {
+    openingBalance: calculatedOpeningBalance,
+    source: 'ACCOUNTS_CALCULATION',
+    sourceMonthRef: null,
+    calculatedOpeningBalance,
+    accountsInitialBalanceSum,
   }
 }
 
@@ -1807,7 +1922,7 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
     const windowStart = getMonthBounds(seriesMonthRefs[0]).start
     const windowEnd = getMonthBounds(monthRef).end
 
-    const [transactions, closedReports] = await Promise.all([
+    const [transactions, closedReports, opening] = await Promise.all([
       prisma.transaction.findMany({
         where: {
           branchId,
@@ -1821,7 +1936,7 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
           isReconciled: true,
           categoryId: true,
           ministryId: true,
-          category: { select: { id: true, name: true, type: true } },
+          category: { select: { id: true, name: true, type: true, showInOfficialReport: true } },
           ministry: { select: { id: true, name: true } },
         },
       }),
@@ -1829,6 +1944,7 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
         where: { branchId },
         orderBy: [{ monthRef: 'desc' }],
       }),
+      resolveMonthlyOpeningBalance({ branchId, monthRef }),
     ])
 
     const seriesMap = new Map<string, { income: number; expense: number }>()
@@ -1838,6 +1954,8 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
 
     let selectedIncome = 0
     let selectedExpense = 0
+    let officialIncome = 0
+    let officialExpense = 0
     let selectedCount = 0
     let reconciledCount = 0
 
@@ -1870,6 +1988,7 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
 
         if (tx.type === TransactionType.INCOME) {
           selectedIncome += amount
+          if (tx.category.showInOfficialReport) officialIncome += amount
           const catEntry = incomeCategories.get(tx.categoryId) ?? {
             categoryId: tx.categoryId,
             categoryName: tx.category.name,
@@ -1881,6 +2000,7 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
           incomeCategories.set(tx.categoryId, catEntry)
         } else {
           selectedExpense += amount
+          if (tx.category.showInOfficialReport) officialExpense += amount
           const catEntry = expenseCategories.get(tx.categoryId) ?? {
             categoryId: tx.categoryId,
             categoryName: tx.category.name,
@@ -1940,6 +2060,8 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
     const serializedClosures = closedReports.map(serializeMonthlyReport)
     const currentClosure =
       serializedClosures.find((report) => report.monthRef === monthRef) ?? null
+    const roundedOfficialIncome = roundCurrency(officialIncome)
+    const roundedOfficialExpense = roundCurrency(officialExpense)
 
     return {
       monthRef,
@@ -1948,6 +2070,16 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
         incomeTotal: roundCurrency(selectedIncome),
         expenseTotal: roundCurrency(selectedExpense),
         balance: roundCurrency(selectedIncome - selectedExpense),
+        openingBalance: opening.openingBalance,
+        openingBalanceSource: opening.source,
+        openingBalanceSourceMonthRef: opening.sourceMonthRef,
+        calculatedOpeningBalance: opening.calculatedOpeningBalance,
+        accountsInitialBalanceSum: opening.accountsInitialBalanceSum,
+        officialIncomeTotal: roundedOfficialIncome,
+        officialExpenseTotal: roundedOfficialExpense,
+        closingBalance: roundCurrency(
+          opening.openingBalance + roundedOfficialIncome - roundedOfficialExpense,
+        ),
         transactionCount: selectedCount,
         reconciledCount,
         pendingReconciliationCount: selectedCount - reconciledCount,
@@ -1974,14 +2106,22 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
 
     const { start, end } = getMonthBounds(payload.monthRef)
 
-    const grouped = await prisma.transaction.groupBy({
-      by: ['type'],
-      where: {
+    const [grouped, opening] = await Promise.all([
+      prisma.transaction.groupBy({
+        by: ['type'],
+        where: {
+          branchId,
+          date: { gte: start, lte: end },
+          category: { showInOfficialReport: true },
+        },
+        _sum: { amount: true },
+      }),
+      resolveMonthlyOpeningBalance({
         branchId,
-        date: { gte: start, lte: end },
-      },
-      _sum: { amount: true },
-    })
+        monthRef: payload.monthRef,
+        openingBalanceOverride: payload.openingBalance,
+      }),
+    ])
 
     let incomeTotal = 0
     let expenseTotal = 0
@@ -1991,9 +2131,11 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
       else expenseTotal += value
     }
 
+    const roundedOpening = opening.openingBalance
     const roundedIncome = roundCurrency(incomeTotal)
     const roundedExpense = roundCurrency(expenseTotal)
     const roundedBalance = roundCurrency(roundedIncome - roundedExpense)
+    const roundedClosing = roundCurrency(roundedOpening + roundedBalance)
     const closedAt = new Date()
 
     const report = await prisma.$transaction(async (tx) => {
@@ -2007,16 +2149,20 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
         create: {
           branchId,
           monthRef: payload.monthRef,
+          openingBalance: roundedOpening,
           incomeTotal: roundedIncome,
           expenseTotal: roundedExpense,
           balance: roundedBalance,
+          closingBalance: roundedClosing,
           closedAt,
           notes: payload.notes ?? null,
         },
         update: {
+          openingBalance: roundedOpening,
           incomeTotal: roundedIncome,
           expenseTotal: roundedExpense,
           balance: roundedBalance,
+          closingBalance: roundedClosing,
           closedAt,
           notes: payload.notes ?? null,
         },
@@ -2031,9 +2177,11 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
           newData: {
             branchId,
             monthRef: saved.monthRef,
+            openingBalance: roundedOpening,
             incomeTotal: roundedIncome,
             expenseTotal: roundedExpense,
             balance: roundedBalance,
+            closingBalance: roundedClosing,
           },
           ipAddress: request.ip,
         },
@@ -2084,6 +2232,7 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
         branchId: optionalStringSchema,
         monthRef: optionalMonthRefSchema,
         accountId: optionalStringSchema,
+        openingBalance: optionalOpeningBalanceSchema,
       })
       .parse(request.query)
 
@@ -2098,7 +2247,7 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
     const formatBrDate = (d: Date) =>
       `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`
 
-    const [branch, branding, accounts, transactions, boardMembers] = await Promise.all([
+    const [branch, branding, opening, transactions, boardMembers] = await Promise.all([
       prisma.branch.findUnique({
         where: { id: branchId },
         select: { id: true, name: true, logoUrl: true },
@@ -2106,18 +2255,17 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
       prisma.brandingSettings.findFirst({
         select: { legalName: true, displayName: true, shortName: true, logoUrl: true, iconUrl: true },
       }),
-      prisma.financialAccount.findMany({
-        where: {
-          branchId,
-          ...(query.accountId ? { id: query.accountId } : {}),
-        },
-        select: { id: true, initialBalance: true },
+      resolveMonthlyOpeningBalance({
+        branchId,
+        monthRef,
+        accountId: query.accountId,
+        openingBalanceOverride: query.openingBalance,
       }),
       prisma.transaction.findMany({
         where: {
           branchId,
           ...(query.accountId ? { accountId: query.accountId } : {}),
-          date: { lte: monthEnd },
+          date: { gte: monthStart, lte: monthEnd },
           category: { showInOfficialReport: true },
         },
         select: {
@@ -2156,7 +2304,7 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
 
     if (!branch) throw new NotFoundError('Filial')
 
-    let openingBalance = accounts.reduce((acc, account) => acc + Number(account.initialBalance), 0)
+    const openingBalance = opening.openingBalance
 
     const syntheticIncomeMap = new Map<
       string,
@@ -2198,12 +2346,6 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
 
     for (const tx of transactions) {
       const amount = Number(tx.amount)
-
-      if (tx.date < monthStart) {
-        if (tx.type === TransactionType.INCOME) openingBalance += amount
-        else openingBalance -= amount
-        continue
-      }
 
       if (tx.type === TransactionType.INCOME) {
         incomeTotal += amount
@@ -2330,6 +2472,8 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
         logoUrl: branch.logoUrl ?? branding?.iconUrl ?? branding?.logoUrl ?? null,
       },
       openingBalance: roundedOpening,
+      openingBalanceSource: opening.source,
+      openingBalanceSourceMonthRef: opening.sourceMonthRef,
       incomes: [...syntheticIncomes, ...analyticalIncomes],
       incomeTotal: roundedIncome,
       eventualExpenses,

@@ -156,13 +156,21 @@ export interface ContractsListResponse {
   }
 }
 
+export type OpeningBalanceSource =
+  | 'MANUAL_OVERRIDE'
+  | 'CURRENT_CLOSURE'
+  | 'PREVIOUS_CLOSURE'
+  | 'ACCOUNTS_CALCULATION'
+
 export interface MonthlyReportRecord {
   id: string
   branchId: string
   monthRef: string
+  openingBalance: number
   incomeTotal: number
   expenseTotal: number
   balance: number
+  closingBalance: number
   closedAt: string | null
   notes: string | null
   createdAt: string
@@ -191,6 +199,14 @@ export interface ReportsOverviewResponse {
     incomeTotal: number
     expenseTotal: number
     balance: number
+    openingBalance: number
+    openingBalanceSource: OpeningBalanceSource
+    openingBalanceSourceMonthRef: string | null
+    calculatedOpeningBalance: number
+    accountsInitialBalanceSum: number
+    officialIncomeTotal: number
+    officialExpenseTotal: number
+    closingBalance: number
     transactionCount: number
     reconciledCount: number
     pendingReconciliationCount: number
@@ -252,6 +268,8 @@ export interface OfficialMonthlyReportResponse {
     logoUrl: string | null
   }
   openingBalance: number
+  openingBalanceSource: OpeningBalanceSource
+  openingBalanceSourceMonthRef: string | null
   incomes: OfficialReportIncomeItem[]
   incomeTotal: number
   eventualExpenses: OfficialReportExpenseItem[]
