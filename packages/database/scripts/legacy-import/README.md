@@ -72,3 +72,27 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/database/scripts/legacy-impo
 ```
 
 Ou abra `00_run_all_cadastros.sql` (ou os arquivos `01` a `06` na sequência) em um cliente SQL como DBeaver ou pgAdmin conectado ao banco PostgreSQL do MyChurch.
+
+---
+
+## Importação de Lançamentos (`cadlan`) por Ano (ex.: 2026)
+
+Após importar os cadastros (`00_run_all_cadastros.sql`), gere o script de `cadlan` filtrado por ano:
+
+```bash
+node packages/database/scripts/legacy-import/generate-legacy-cadlan.mjs "C:/caminho/para/backup.sql.gz" --year=2026
+```
+
+Arquivo gerado: `generated/07_transactions_cadlan_2026.sql` (também ignorado pelo Git por conter nomes/dízimos individuais).
+
+### O que o script de `cadlan` faz
+- Garante a criação de uma conta padrão (`Conta Principal (Matriz)`) caso a Matriz ainda não possua nenhuma conta em `financial_accounts`, usando o saldo de `01/01/2026` como `initialBalance`. Se já houver uma conta ativa cadastrada na Matriz, os lançamentos são vinculados a ela sem alterar o saldo inicial configurado.
+- **Omite por padrão as linhas de `SALDO INICIAL` (`cad_id = 21`)**: no sistema antigo, cada mês tinha um lançamento de `SALDO INICIAL` transportado (11 linhas em 2026). Como o MyChurch calcula o saldo a partir de `initialBalance + receitas - despesas`, importá-los como receita inflaria os totais de entrada. Caso queira incluí-los mesmo assim, passe `--include-opening-balances`.
+- Insere os demais lançamentos em `transactions` (`INCOME` / `EXPENSE`), vinculando categoria (`transaction_categories`), ministério (`ministries`) e pessoa (`persons`) quando presentes, de forma idempotente (`ON CONFLICT (id) DO NOTHING`).
+- Cria automaticamente os registros correspondentes em `tithes` (dízimos com membro vinculado) e `named_offerings` (demais entradas identificadas com membro).
+
+Para executar no PostgreSQL (após `00_run_all_cadastros.sql`):
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/database/scripts/legacy-import/generated/07_transactions_cadlan_2026.sql
+```
