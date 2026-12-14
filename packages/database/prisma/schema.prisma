@@ -254,6 +254,7 @@ model Branch {
   pixAddresses    PixAddress[]
   reconciliationEntries ReconciliationEntry[]
   reconciliationFiles   ReconciliationFile[]
+  worshipSongs          WorshipSong[]
 
   @@map("branches")
 }
@@ -320,6 +321,7 @@ model Person {
   outgoingRelationships PersonRelationship[] @relation("PersonRelationshipSource")
   incomingRelationships PersonRelationship[] @relation("PersonRelationshipTarget")
   reconciliationEntries ReconciliationEntry[]
+  worshipSetlistLeads   WorshipSetlistItem[]
 
   @@map("persons")
 }
@@ -628,6 +630,7 @@ model Schedule {
   updatedAt     DateTime       @updatedAt
 
   slots         ScheduleSlot[]
+  setlistItems  WorshipSetlistItem[]
 
   @@map("schedules")
 }
@@ -656,6 +659,50 @@ model MemberAvailability {
 
   @@unique([personId, dayOfWeek])
   @@map("member_availability")
+}
+
+// ─────────────────────────────────────────────
+// WORSHIP (Louvor e Repertório)
+// ─────────────────────────────────────────────
+
+model WorshipSong {
+  id            String   @id @default(cuid())
+  branchId      String
+  branch        Branch   @relation(fields: [branchId], references: [id])
+  title         String
+  artist        String?
+  musicalKey    String?
+  bpm           Int?
+  category      String?
+  youtubeUrl    String?
+  chordChartUrl String?
+  lyrics        String?  @db.Text
+  notes         String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  setlistItems  WorshipSetlistItem[]
+
+  @@index([branchId, title])
+  @@map("worship_songs")
+}
+
+model WorshipSetlistItem {
+  id             String      @id @default(cuid())
+  scheduleId     String
+  schedule       Schedule    @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  songId         String
+  song           WorshipSong @relation(fields: [songId], references: [id], onDelete: Cascade)
+  order          Int         @default(0)
+  keyOverride    String?
+  leaderPersonId String?
+  leaderPerson   Person?     @relation(fields: [leaderPersonId], references: [id], onDelete: SetNull)
+  notes          String?
+  createdAt      DateTime    @default(now())
+
+  @@index([scheduleId, order])
+  @@map("worship_setlist_items")
 }
 
 // ─────────────────────────────────────────────
