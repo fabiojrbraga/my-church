@@ -331,12 +331,14 @@ function main() {
     const name = cleanText(nameRaw)
     if (!name) continue
     const minId = `leg_min_${legacyId}`
+    const codeNum = Number(legacyId)
+    const codeSql = Number.isInteger(codeNum) && codeNum > 0 ? String(codeNum) : 'NULL'
     ministriesLines.push(
       'WITH hq AS (',
       '  SELECT id FROM branches WHERE type = \'HEADQUARTERS\'::"BranchType" ORDER BY "createdAt" ASC LIMIT 1',
       ')',
-      'INSERT INTO ministries (id, "branchId", name, "isPublic", "isActive", "createdAt", "updatedAt")',
-      `SELECT ${sqlStr(minId)}, hq.id, ${sqlStr(name)}, true, true, NOW(), NOW()`,
+      'INSERT INTO ministries (id, "branchId", code, name, "isPublic", "isActive", "createdAt", "updatedAt")',
+      `SELECT ${sqlStr(minId)}, hq.id, ${codeSql}, ${sqlStr(name)}, true, true, NOW(), NOW()`,
       'FROM hq',
       'WHERE NOT EXISTS (',
       '  SELECT 1 FROM ministries m',
@@ -355,19 +357,22 @@ function main() {
     '-- ============================================================',
     '',
   ]
-  for (const [legacyIdRaw, nameRaw, credebRaw] of cadopeRows) {
+  for (const [legacyIdRaw, nameRaw, credebRaw, everegRaw, exirelRaw, exianaRaw] of cadopeRows) {
     const legacyId = String(legacyIdRaw).trim()
     const name = cleanText(nameRaw)
     if (!name) continue
     const txType = norm(credebRaw) === 'C' ? 'INCOME' : 'EXPENSE'
+    const expenseGroup = norm(everegRaw) === 'R' ? 'REGULAR' : 'EVENTUAL'
+    const showInOfficialReport = norm(exirelRaw) !== 'N'
+    const isAnalyticalInReport = norm(exianaRaw) === 'S'
     const catId = `leg_cat_${legacyId}`
 
     categoriesLines.push(
       'WITH hq AS (',
       '  SELECT id FROM branches WHERE type = \'HEADQUARTERS\'::"BranchType" ORDER BY "createdAt" ASC LIMIT 1',
       ')',
-      'INSERT INTO transaction_categories (id, "branchId", name, type)',
-      `SELECT ${sqlStr(catId)}, hq.id, ${sqlStr(name)}, '${txType}'::"TransactionType"`,
+      'INSERT INTO transaction_categories (id, "branchId", name, type, "expenseGroup", "showInOfficialReport", "isAnalyticalInReport")',
+      `SELECT ${sqlStr(catId)}, hq.id, ${sqlStr(name)}, '${txType}'::"TransactionType", '${expenseGroup}'::"ExpenseReportGroup", ${showInOfficialReport}, ${isAnalyticalInReport}`,
       'FROM hq',
       'WHERE NOT EXISTS (',
       '  SELECT 1 FROM transaction_categories tc',
@@ -613,6 +618,48 @@ function main() {
   }
   writeSqlFile('06_board_members.sql', boardLines)
 
+  // ── 08_update_report_metadata.sql ───────────────────────────
+  const metadataLines = [
+    '-- ============================================================',
+    '-- 08_update_report_metadata.sql — Atualiza códigos de ministérios e flags de relatório oficial',
+    '-- Útil quando 02_ministries.sql / 03_transaction_categories.sql já foram importados anteriormente.',
+    '-- ============================================================',
+    '',
+  ]
+
+  for (const [legacyIdRaw, nameRaw] of cadminRows) {
+    const legacyId = String(legacyIdRaw).trim()
+    const name = cleanText(nameRaw)
+    const codeNum = Number(legacyId)
+    if (!name || !Number.isInteger(codeNum) || codeNum <= 0) continue
+    const minId = `leg_min_${legacyId}`
+    metadataLines.push(
+      'UPDATE ministries',
+      `SET code = ${codeNum}, "updatedAt" = NOW()`,
+      `WHERE id = ${sqlStr(minId)} OR LOWER(TRIM(name)) = LOWER(TRIM(${sqlStr(name)}));`,
+    )
+  }
+  metadataLines.push('')
+
+  for (const [legacyIdRaw, nameRaw, credebRaw, everegRaw, exirelRaw, exianaRaw] of cadopeRows) {
+    const legacyId = String(legacyIdRaw).trim()
+    const name = cleanText(nameRaw)
+    if (!name) continue
+    const txType = norm(credebRaw) === 'C' ? 'INCOME' : 'EXPENSE'
+    const expenseGroup = norm(everegRaw) === 'R' ? 'REGULAR' : 'EVENTUAL'
+    const showInOfficialReport = norm(exirelRaw) !== 'N'
+    const isAnalyticalInReport = norm(exianaRaw) === 'S'
+    const catId = `leg_cat_${legacyId}`
+
+    metadataLines.push(
+      'UPDATE transaction_categories',
+      `SET "expenseGroup" = '${expenseGroup}'::"ExpenseReportGroup", "showInOfficialReport" = ${showInOfficialReport}, "isAnalyticalInReport" = ${isAnalyticalInReport}`,
+      `WHERE id = ${sqlStr(catId)} OR (type = '${txType}'::"TransactionType" AND LOWER(TRIM(name)) = LOWER(TRIM(${sqlStr(name)})));`,
+    )
+  }
+  metadataLines.push('')
+  writeSqlFile('08_update_report_metadata.sql', metadataLines)
+
   // ── 00_run_all_cadastros.sql ────────────────────────────────
   const orderedFiles = [
     '01_branches.sql',
@@ -621,6 +668,7 @@ function main() {
     '04_persons_and_members.sql',
     '05_families_and_relationships.sql',
     '06_board_members.sql',
+    '08_update_report_metadata.sql',
   ]
 
   const combinedLines = [

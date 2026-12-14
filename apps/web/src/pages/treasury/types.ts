@@ -1,6 +1,7 @@
 import type { labels } from '@my-church/shared'
 
 export type TransactionTypeKey = 'INCOME' | 'EXPENSE'
+export type ExpenseReportGroupKey = 'EVENTUAL' | 'REGULAR'
 export type ReconciliationEntryStatusKey = keyof typeof labels.statusLancamentoConciliacao
 
 export interface BranchOption {
@@ -35,6 +36,9 @@ export interface TransactionCategoryRecord {
   branchId: string
   name: string
   type: TransactionTypeKey
+  expenseGroup?: ExpenseReportGroupKey
+  showInOfficialReport?: boolean
+  isAnalyticalInReport?: boolean
   parentId: string | null
   counts?: {
     transactions: number
@@ -70,6 +74,9 @@ export interface TreasuryLookupsResponse {
     branchId: string
     name: string
     type: TransactionTypeKey
+    expenseGroup?: ExpenseReportGroupKey
+    showInOfficialReport?: boolean
+    isAnalyticalInReport?: boolean
     parentId: string | null
   }>
   members: Array<{
@@ -79,6 +86,7 @@ export interface TreasuryLookupsResponse {
   }>
   ministries: Array<{
     id: string
+    code?: number | null
     name: string
   }>
   config: {

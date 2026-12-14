@@ -211,6 +211,62 @@ export interface ReportsOverviewResponse {
   closedMonths: MonthlyReportRecord[]
 }
 
+export interface OfficialReportIncomeItem {
+  id: string
+  kind: 'SYNTHETIC' | 'ANALYTICAL'
+  categoryName: string
+  description: string | null
+  date: string | null
+  amount: number
+}
+
+export interface OfficialReportExpenseItem {
+  id: string
+  categoryName: string
+  date: string
+  description: string
+  ministryCode: number | null
+  ministryName: string | null
+  amount: number
+}
+
+export interface OfficialReportMinistrySummaryItem {
+  ministryId: string | null
+  ministryCode: number | null
+  ministryName: string
+  total: number
+}
+
+export interface OfficialReportSignatureItem {
+  label: string
+  name: string
+}
+
+export interface OfficialMonthlyReportResponse {
+  monthRef: string
+  periodStart: string
+  periodEnd: string
+  header: {
+    organizationName: string
+    branchName: string
+    logoUrl: string | null
+  }
+  openingBalance: number
+  incomes: OfficialReportIncomeItem[]
+  incomeTotal: number
+  eventualExpenses: OfficialReportExpenseItem[]
+  eventualExpensesTotal: number
+  regularExpenses: OfficialReportExpenseItem[]
+  regularExpensesTotal: number
+  expensesByMinistry: OfficialReportMinistrySummaryItem[]
+  totalExpenses: number
+  closingBalance: number
+  signatures: {
+    row1: OfficialReportSignatureItem[]
+    row2: OfficialReportSignatureItem[]
+  }
+}
+
 export const currencyFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',

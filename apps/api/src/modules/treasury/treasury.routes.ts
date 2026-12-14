@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import {
+  ExpenseReportGroup,
   Prisma,
   prisma,
   ReconciliationEntryStatus,
@@ -103,6 +104,9 @@ const categoryBodySchema = z.object({
   branchId: optionalStringSchema,
   name: z.string().trim().min(2, 'Informe o nome da categoria').max(120),
   type: z.nativeEnum(TransactionType),
+  expenseGroup: z.nativeEnum(ExpenseReportGroup).default(ExpenseReportGroup.EVENTUAL),
+  showInOfficialReport: z.boolean().default(true),
+  isAnalyticalInReport: z.boolean().default(false),
   parentId: nullableStringSchema(64),
 })
 
@@ -342,7 +346,16 @@ export async function treasuryRoutes(app: FastifyInstance) {
       }),
       prisma.transactionCategory.findMany({
         where: { branchId: targetBranchId },
-        select: { id: true, branchId: true, name: true, type: true, parentId: true },
+        select: {
+          id: true,
+          branchId: true,
+          name: true,
+          type: true,
+          expenseGroup: true,
+          showInOfficialReport: true,
+          isAnalyticalInReport: true,
+          parentId: true,
+        },
         orderBy: [{ type: 'asc' }, { name: 'asc' }],
       }),
       prisma.person.findMany({
@@ -352,7 +365,7 @@ export async function treasuryRoutes(app: FastifyInstance) {
       }),
       prisma.ministry.findMany({
         where: { branchId: targetBranchId, isActive: true },
-        select: { id: true, name: true },
+        select: { id: true, code: true, name: true },
         orderBy: [{ name: 'asc' }],
       }),
     ])
@@ -603,6 +616,13 @@ export async function treasuryRoutes(app: FastifyInstance) {
         branchId,
         name: payload.name,
         type: payload.type,
+        expenseGroup:
+          payload.type === TransactionType.EXPENSE
+            ? payload.expenseGroup
+            : ExpenseReportGroup.EVENTUAL,
+        showInOfficialReport: payload.showInOfficialReport,
+        isAnalyticalInReport:
+          payload.type === TransactionType.INCOME ? payload.isAnalyticalInReport : false,
         parentId: payload.parentId ?? null,
       },
     })
@@ -639,6 +659,13 @@ export async function treasuryRoutes(app: FastifyInstance) {
       data: {
         name: payload.name,
         type: payload.type,
+        expenseGroup:
+          payload.type === TransactionType.EXPENSE
+            ? payload.expenseGroup
+            : ExpenseReportGroup.EVENTUAL,
+        showInOfficialReport: payload.showInOfficialReport,
+        isAnalyticalInReport:
+          payload.type === TransactionType.INCOME ? payload.isAnalyticalInReport : false,
         parentId: payload.parentId ?? null,
       },
     })

@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileCheck2,
+  FileDown,
   Layers,
   Lock,
   LockOpen,
@@ -43,8 +44,10 @@ import {
   getCurrentMonthRef,
   shiftMonthRef,
   type CategoryBreakdownItem,
+  type OfficialMonthlyReportResponse,
   type ReportsOverviewResponse,
 } from './operationsTypes'
+import { generateOfficialFinancialReportPdf } from './officialReportPdf'
 import type { TreasuryLookupsResponse } from './types'
 
 interface ReportsTabProps {
@@ -121,6 +124,28 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
   const [chartMode, setChartMode] = useState<ChartMode>('bar')
   const [closureNotes, setClosureNotes] = useState('')
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null)
+  const [generatingPdfMonth, setGeneratingPdfMonth] = useState<string | null>(null)
+
+  async function handleExportOfficialPdf(targetMonthRef: string) {
+    if (!branchId || generatingPdfMonth) return
+    setFeedback(null)
+    setGeneratingPdfMonth(targetMonthRef)
+    try {
+      const response = await api.get<OfficialMonthlyReportResponse>(
+        '/treasury/reports/official-monthly',
+        { params: { branchId, monthRef: targetMonthRef } },
+      )
+      await generateOfficialFinancialReportPdf(response.data)
+      setFeedback({
+        type: 'success',
+        message: `PDF oficial de ${formatMonthRefLabel(targetMonthRef)} gerado com sucesso.`,
+      })
+    } catch (err) {
+      setFeedback({ type: 'error', message: getApiErrorMessage(err) })
+    } finally {
+      setGeneratingPdfMonth(null)
+    }
+  }
 
   const overviewQuery = useQuery({
     queryKey: ['treasury-reports', branchId, monthRef],
@@ -218,7 +243,7 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               size="icon"
@@ -242,6 +267,16 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
               title="Proximo mes"
             >
               <ChevronRight className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!branchId || Boolean(generatingPdfMonth)}
+              loading={generatingPdfMonth === monthRef}
+              onClick={() => void handleExportOfficialPdf(monthRef)}
+            >
+              <FileDown className="h-4 w-4" />
+              PDF Oficial (Conselho/Assembleia)
             </Button>
           </div>
         </CardContent>
@@ -721,25 +756,39 @@ export function ReportsTab({ branchId, lookups, onBranchChange }: ReportsTabProp
                           {formatIsoDateBr(report.closedAt)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="text-destructive hover:bg-destructive/10"
-                            disabled={reopenMonthMutation.isPending}
-                            onClick={() => {
-                              if (
-                                window.confirm(
-                                  `Reabrir a competencia ${report.monthRef}? O snapshot salvo sera excluido.`,
-                                )
-                              ) {
-                                reopenMonthMutation.mutate(report.id)
-                              }
-                            }}
-                          >
-                            <LockOpen className="h-3.5 w-3.5" />
-                            Reabrir
-                          </Button>
+                          <div className="inline-flex items-center gap-1">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={!branchId || Boolean(generatingPdfMonth)}
+                              loading={generatingPdfMonth === report.monthRef}
+                              onClick={() => void handleExportOfficialPdf(report.monthRef)}
+                              title={`Baixar PDF oficial de ${report.monthRef}`}
+                            >
+                              <FileDown className="h-3.5 w-3.5" />
+                              PDF
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="text-destructive hover:bg-destructive/10"
+                              disabled={reopenMonthMutation.isPending}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    `Reabrir a competencia ${report.monthRef}? O snapshot salvo sera excluido.`,
+                                  )
+                                ) {
+                                  reopenMonthMutation.mutate(report.id)
+                                }
+                              }}
+                            >
+                              <LockOpen className="h-3.5 w-3.5" />
+                              Reabrir
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}

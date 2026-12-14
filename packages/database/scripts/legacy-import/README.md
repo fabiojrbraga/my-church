@@ -57,7 +57,8 @@ Os arquivos serão gerados em `packages/database/scripts/legacy-import/generated
 - `04_persons_and_members.sql`
 - `05_families_and_relationships.sql`
 - `06_board_members.sql`
-- `00_run_all_cadastros.sql` (executa os 6 em ordem dentro de `BEGIN; ... COMMIT;`)
+- `08_update_report_metadata.sql` (atualiza `ministries.code` e flags de relatório oficial `expenseGroup`, `showInOfficialReport`, `isAnalyticalInReport` em `transaction_categories`)
+- `00_run_all_cadastros.sql` (executa os 7 scripts em ordem dentro de `BEGIN; ... COMMIT;`)
 
 ---
 

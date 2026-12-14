@@ -28,6 +28,11 @@ const emptyToNull = (value: unknown) => {
 }
 
 const optionalStringSchema = z.preprocess(emptyToUndefined, z.string().min(1).optional())
+const nullableIntSchema = z.preprocess((value) => {
+  if (value === '' || value === null) return null
+  if (value === undefined) return undefined
+  return value
+}, z.coerce.number().int().positive('Informe um codigo inteiro positivo').max(999999).nullable().optional())
 const nullableStringSchema = (max = 2000) =>
   z.preprocess(emptyToNull, z.string().max(max).nullable().optional())
 
@@ -52,6 +57,7 @@ const listQuerySchema = z.object({
 
 const ministryBodySchema = z.object({
   branchId: optionalStringSchema,
+  code: nullableIntSchema,
   name: z.string().trim().min(2, 'Informe o nome do ministerio').max(120),
   description: nullableStringSchema(2000),
   coverImageUrl: nullableAssetUrlSchema,
@@ -75,6 +81,7 @@ const ministryMemberLeaderSchema = z.object({
 const ministrySelect = {
   id: true,
   branchId: true,
+  code: true,
   name: true,
   description: true,
   coverImageUrl: true,
@@ -162,6 +169,7 @@ function serializeMinistry(ministry: MinistryWithRelations) {
   return {
     id: ministry.id,
     branchId: ministry.branchId,
+    code: ministry.code,
     name: ministry.name,
     description: ministry.description,
     coverImageUrl: normalizeStoredImageUrl(ministry.coverImageUrl),
@@ -278,6 +286,7 @@ export async function ministryRoutes(app: FastifyInstance) {
     const created = await prisma.ministry.create({
       data: {
         branchId: targetBranchId,
+        ...(payload.code !== undefined ? { code: payload.code } : {}),
         name: payload.name,
         description: payload.description ?? null,
         coverImageUrl: payload.coverImageUrl ?? null,
@@ -328,6 +337,7 @@ export async function ministryRoutes(app: FastifyInstance) {
       where: { id: params.id },
       data: {
         branchId: targetBranchId,
+        ...(payload.code !== undefined ? { code: payload.code } : {}),
         name: payload.name,
         description: payload.description ?? null,
         coverImageUrl: payload.coverImageUrl ?? null,

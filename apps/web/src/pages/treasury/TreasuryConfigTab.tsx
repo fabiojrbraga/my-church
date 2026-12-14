@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import type {
   BranchOption,
+  ExpenseReportGroupKey,
   FinancialAccountRecord,
   TransactionCategoryRecord,
   TransactionTypeKey,
@@ -62,6 +63,9 @@ export function TreasuryConfigTab({
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null)
   const [catName, setCatName] = useState('')
   const [catType, setCatType] = useState<TransactionTypeKey>('INCOME')
+  const [catExpenseGroup, setCatExpenseGroup] = useState<ExpenseReportGroupKey>('EVENTUAL')
+  const [catShowInReport, setCatShowInReport] = useState(true)
+  const [catIsAnalytical, setCatIsAnalytical] = useState(false)
 
   const accountsQuery = useQuery({
     queryKey: ['treasury-accounts', branchId],
@@ -96,6 +100,9 @@ export function TreasuryConfigTab({
     setEditingCategoryId(null)
     setCatName('')
     setCatType('INCOME')
+    setCatExpenseGroup('EVENTUAL')
+    setCatShowInReport(true)
+    setCatIsAnalytical(false)
   }
 
   function invalidateAll() {
@@ -150,6 +157,9 @@ export function TreasuryConfigTab({
         branchId,
         name: catName.trim(),
         type: catType,
+        expenseGroup: catType === 'EXPENSE' ? catExpenseGroup : 'EVENTUAL',
+        showInOfficialReport: catShowInReport,
+        isAnalyticalInReport: catType === 'INCOME' ? catIsAnalytical : false,
       }
       return editingCategoryId
         ? api.put(`/treasury/categories/${editingCategoryId}`, payload)
@@ -420,6 +430,42 @@ export function TreasuryConfigTab({
                 </div>
               </div>
 
+              <div className="grid gap-3 sm:grid-cols-2">
+                {catType === 'EXPENSE' ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cat-expense-group">Grupo no relatorio oficial</Label>
+                    <Select
+                      id="cat-expense-group"
+                      value={catExpenseGroup}
+                      onChange={(e) => setCatExpenseGroup(e.target.value as ExpenseReportGroupKey)}
+                    >
+                      <option value="EVENTUAL">Saidas Eventuais</option>
+                      <option value="REGULAR">Saidas Regulares</option>
+                    </Select>
+                  </div>
+                ) : (
+                  <label className="flex items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs font-medium text-foreground">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-border"
+                      checked={catIsAnalytical}
+                      onChange={(e) => setCatIsAnalytical(e.target.checked)}
+                    />
+                    Detalhar lancamentos individuais no PDF oficial
+                  </label>
+                )}
+
+                <label className="flex items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs font-medium text-foreground">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-border"
+                    checked={catShowInReport}
+                    onChange={(e) => setCatShowInReport(e.target.checked)}
+                  />
+                  Exibir no relatorio oficial
+                </label>
+              </div>
+
               <div className="flex justify-end gap-2 pt-1">
                 {editingCategoryId && (
                   <Button type="button" size="sm" variant="secondary" onClick={resetCategoryForm}>
@@ -439,11 +485,22 @@ export function TreasuryConfigTab({
                   key={cat.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/60 bg-surface/75 px-4 py-2.5"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <Badge variant={cat.type === 'INCOME' ? 'success' : 'destructive'}>
                       {labels.tipoTransacao[cat.type]}
                     </Badge>
                     <p className="truncate text-sm font-semibold text-foreground">{cat.name}</p>
+                    {cat.type === 'EXPENSE' && (
+                      <Badge variant="outline">
+                        {cat.expenseGroup === 'REGULAR' ? 'Regular' : 'Eventual'}
+                      </Badge>
+                    )}
+                    {cat.type === 'INCOME' && cat.isAnalyticalInReport && (
+                      <Badge variant="secondary">Analitico PDF</Badge>
+                    )}
+                    {cat.showInOfficialReport === false && (
+                      <Badge variant="warning">Oculto PDF</Badge>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1">
@@ -455,6 +512,9 @@ export function TreasuryConfigTab({
                         setEditingCategoryId(cat.id)
                         setCatName(cat.name)
                         setCatType(cat.type)
+                        setCatExpenseGroup(cat.expenseGroup ?? 'EVENTUAL')
+                        setCatShowInReport(cat.showInOfficialReport ?? true)
+                        setCatIsAnalytical(cat.isAnalyticalInReport ?? false)
                       }}
                     >
                       Editar

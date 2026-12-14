@@ -136,6 +136,11 @@ enum TransactionType {
   EXPENSE  // Saída
 }
 
+enum ExpenseReportGroup {
+  EVENTUAL
+  REGULAR
+}
+
 enum RecurrencePeriod {
   DAILY
   WEEKLY
@@ -450,6 +455,7 @@ model Ministry {
   id          String           @id @default(cuid())
   branchId    String
   branch      Branch           @relation(fields: [branchId], references: [id])
+  code        Int?
   name        String
   description String?
   coverImageUrl String?
@@ -730,14 +736,17 @@ model FinancialAccount {
 }
 
 model TransactionCategory {
-  id       String          @id @default(cuid())
-  branchId String
-  branch   Branch          @relation(fields: [branchId], references: [id])
-  name     String
-  type     TransactionType
-  parentId String?
-  parent   TransactionCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
-  children TransactionCategory[] @relation("CategoryHierarchy")
+  id                   String             @id @default(cuid())
+  branchId             String
+  branch               Branch             @relation(fields: [branchId], references: [id])
+  name                 String
+  type                 TransactionType
+  expenseGroup         ExpenseReportGroup @default(EVENTUAL)
+  showInOfficialReport Boolean            @default(true)
+  isAnalyticalInReport Boolean            @default(false)
+  parentId             String?
+  parent               TransactionCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children             TransactionCategory[] @relation("CategoryHierarchy")
 
   transactions Transaction[]
   reconciliationEntries ReconciliationEntry[]

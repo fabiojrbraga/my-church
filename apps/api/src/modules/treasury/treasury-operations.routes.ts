@@ -1,6 +1,8 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import {
+  BoardRole,
+  ExpenseReportGroup,
   Prisma,
   prisma,
   ReconciliationEntryStatus,
@@ -2074,5 +2076,277 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
     })
 
     return reply.status(204).send()
+  })
+
+  app.get('/reports/official-monthly', { preHandler: [guard] }, async (request) => {
+    const query = z
+      .object({
+        branchId: optionalStringSchema,
+        monthRef: optionalMonthRefSchema,
+        accountId: optionalStringSchema,
+      })
+      .parse(request.query)
+
+    const branchId = resolveTargetBranchId(
+      request.user.role,
+      request.user.branchId,
+      query.branchId,
+    )
+    const monthRef = query.monthRef ?? getCurrentMonthRef()
+    const { start: monthStart, end: monthEnd } = getMonthBounds(monthRef)
+
+    const formatBrDate = (d: Date) =>
+      `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`
+
+    const [branch, branding, accounts, transactions, boardMembers] = await Promise.all([
+      prisma.branch.findUnique({
+        where: { id: branchId },
+        select: { id: true, name: true, logoUrl: true },
+      }),
+      prisma.brandingSettings.findFirst({
+        select: { legalName: true, displayName: true, shortName: true, logoUrl: true, iconUrl: true },
+      }),
+      prisma.financialAccount.findMany({
+        where: {
+          branchId,
+          ...(query.accountId ? { id: query.accountId } : {}),
+        },
+        select: { id: true, initialBalance: true },
+      }),
+      prisma.transaction.findMany({
+        where: {
+          branchId,
+          ...(query.accountId ? { accountId: query.accountId } : {}),
+          date: { lte: monthEnd },
+          category: { showInOfficialReport: true },
+        },
+        select: {
+          id: true,
+          type: true,
+          amount: true,
+          date: true,
+          description: true,
+          categoryId: true,
+          ministryId: true,
+          category: {
+            select: {
+              id: true,
+              name: true,
+              type: true,
+              expenseGroup: true,
+              isAnalyticalInReport: true,
+            },
+          },
+          ministry: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+            },
+          },
+        },
+        orderBy: [{ date: 'asc' }, { id: 'asc' }],
+      }),
+      prisma.boardMember.findMany({
+        where: { branchId, isActive: true },
+        include: { person: { select: { fullName: true } } },
+        orderBy: [{ createdAt: 'asc' }],
+      }),
+    ])
+
+    if (!branch) throw new NotFoundError('Filial')
+
+    let openingBalance = accounts.reduce((acc, account) => acc + Number(account.initialBalance), 0)
+
+    const syntheticIncomeMap = new Map<
+      string,
+      { categoryId: string; categoryName: string; amount: number }
+    >()
+    const analyticalIncomes: Array<{
+      id: string
+      kind: 'ANALYTICAL'
+      categoryName: string
+      description: string
+      date: string
+      amount: number
+    }> = []
+
+    const eventualExpenses: Array<{
+      id: string
+      categoryName: string
+      date: string
+      description: string
+      ministryCode: number | null
+      ministryName: string | null
+      amount: number
+    }> = []
+
+    const regularExpenses: Array<{
+      id: string
+      categoryName: string
+      date: string
+      description: string
+      ministryCode: number | null
+      ministryName: string | null
+      amount: number
+    }> = []
+
+    const ministryTotalsMap = new Map<
+      string,
+      { ministryId: string | null; ministryCode: number | null; ministryName: string; total: number }
+    >()
+
+    let incomeTotal = 0
+    let eventualExpensesTotal = 0
+    let regularExpensesTotal = 0
+
+    for (const tx of transactions) {
+      const amount = Number(tx.amount)
+
+      if (tx.date < monthStart) {
+        if (tx.type === TransactionType.INCOME) openingBalance += amount
+        else openingBalance -= amount
+        continue
+      }
+
+      if (tx.type === TransactionType.INCOME) {
+        incomeTotal += amount
+        if (tx.category.isAnalyticalInReport) {
+          analyticalIncomes.push({
+            id: tx.id,
+            kind: 'ANALYTICAL',
+            categoryName: tx.category.name,
+            description: tx.description,
+            date: toIsoDate(tx.date),
+            amount: roundCurrency(amount),
+          })
+        } else {
+          const current = syntheticIncomeMap.get(tx.categoryId) ?? {
+            categoryId: tx.categoryId,
+            categoryName: tx.category.name,
+            amount: 0,
+          }
+          current.amount += amount
+          syntheticIncomeMap.set(tx.categoryId, current)
+        }
+      } else {
+        const expenseRow = {
+          id: tx.id,
+          categoryName: tx.category.name,
+          date: toIsoDate(tx.date),
+          description: tx.description,
+          ministryCode: tx.ministry?.code ?? null,
+          ministryName: tx.ministry?.name ?? null,
+          amount: roundCurrency(amount),
+        }
+
+        if (tx.category.expenseGroup === ExpenseReportGroup.REGULAR) {
+          regularExpenses.push(expenseRow)
+          regularExpensesTotal += amount
+        } else {
+          eventualExpenses.push(expenseRow)
+          eventualExpensesTotal += amount
+        }
+
+        const ministryKey = tx.ministryId ?? '__none__'
+        const ministryItem = ministryTotalsMap.get(ministryKey) ?? {
+          ministryId: tx.ministryId,
+          ministryCode: tx.ministry?.code ?? null,
+          ministryName: tx.ministry?.name ?? 'SEM MINISTÉRIO VINCULADO',
+          total: 0,
+        }
+        ministryItem.total += amount
+        ministryTotalsMap.set(ministryKey, ministryItem)
+      }
+    }
+
+    const syntheticIncomes = [...syntheticIncomeMap.values()]
+      .sort((a, b) => a.categoryName.localeCompare(b.categoryName, 'pt-BR'))
+      .map((item) => ({
+        id: item.categoryId,
+        kind: 'SYNTHETIC' as const,
+        categoryName: item.categoryName,
+        description: null,
+        date: null,
+        amount: roundCurrency(item.amount),
+      }))
+
+    analyticalIncomes.sort((a, b) => {
+      const catCmp = a.categoryName.localeCompare(b.categoryName, 'pt-BR')
+      if (catCmp !== 0) return catCmp
+      const dateCmp = a.date.localeCompare(b.date)
+      if (dateCmp !== 0) return dateCmp
+      return a.id.localeCompare(b.id)
+    })
+
+    const sortExpenses = (a: (typeof eventualExpenses)[number], b: (typeof eventualExpenses)[number]) => {
+      const dateCmp = a.date.localeCompare(b.date)
+      if (dateCmp !== 0) return dateCmp
+      const catCmp = a.categoryName.localeCompare(b.categoryName, 'pt-BR')
+      if (catCmp !== 0) return catCmp
+      return a.description.localeCompare(b.description, 'pt-BR')
+    }
+
+    eventualExpenses.sort(sortExpenses)
+    regularExpenses.sort(sortExpenses)
+
+    const expensesByMinistry = [...ministryTotalsMap.values()]
+      .sort((a, b) => a.ministryName.localeCompare(b.ministryName, 'pt-BR'))
+      .map((item) => ({
+        ...item,
+        total: roundCurrency(item.total),
+      }))
+
+    const roundedOpening = roundCurrency(openingBalance)
+    const roundedIncome = roundCurrency(incomeTotal)
+    const roundedEventual = roundCurrency(eventualExpensesTotal)
+    const roundedRegular = roundCurrency(regularExpensesTotal)
+    const totalExpenses = roundCurrency(eventualExpensesTotal + regularExpensesTotal)
+    const closingBalance = roundCurrency(roundedOpening + roundedIncome - totalExpenses)
+
+    const byRole = (role: BoardRole) =>
+      boardMembers.filter((member) => member.role === role).map((member) => member.person.fullName)
+
+    const treasurers = byRole(BoardRole.TREASURER)
+    const financialSecretaries = byRole(BoardRole.FINANCIAL_SECRETARY)
+    const presidents = byRole(BoardRole.PRESIDENT)
+    const fiscalCouncil = byRole(BoardRole.FISCAL_COUNCIL)
+
+    const organizationName =
+      branding?.legalName?.trim() || branding?.displayName?.trim() || branch.name || 'Igreja'
+
+    return {
+      monthRef,
+      periodStart: formatBrDate(monthStart),
+      periodEnd: formatBrDate(monthEnd),
+      header: {
+        organizationName,
+        branchName: branch.name,
+        logoUrl: branch.logoUrl ?? branding?.iconUrl ?? branding?.logoUrl ?? null,
+      },
+      openingBalance: roundedOpening,
+      incomes: [...syntheticIncomes, ...analyticalIncomes],
+      incomeTotal: roundedIncome,
+      eventualExpenses,
+      eventualExpensesTotal: roundedEventual,
+      regularExpenses,
+      regularExpensesTotal: roundedRegular,
+      expensesByMinistry,
+      totalExpenses,
+      closingBalance,
+      signatures: {
+        row1: [
+          { label: '1° TESOUREIRO', name: treasurers[0] ?? '' },
+          { label: '2° TESOUREIRO', name: financialSecretaries[0] ?? treasurers[1] ?? '' },
+          { label: 'PRESIDENTE', name: presidents[0] ?? '' },
+        ],
+        row2: [
+          { label: 'CONSELHO FISCAL', name: fiscalCouncil[0] ?? '' },
+          { label: 'CONSELHO FISCAL', name: fiscalCouncil[1] ?? '' },
+          { label: 'CONSELHO FISCAL', name: fiscalCouncil[2] ?? '' },
+          { label: 'CONSELHO FISCAL - VOGAL', name: fiscalCouncil[3] ?? '' },
+        ],
+      },
+    }
   })
 }
