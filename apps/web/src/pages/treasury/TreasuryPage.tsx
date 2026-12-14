@@ -1,19 +1,38 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ArrowRight, Landmark, Settings2 } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowLeftRight,
+  ArrowRight,
+  BarChart3,
+  HeartHandshake,
+  Landmark,
+  Repeat,
+  Settings2,
+} from 'lucide-react'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { ContractsTab } from './ContractsTab'
 import { ReconciliationTab } from './ReconciliationTab'
+import { ReportsTab } from './ReportsTab'
+import { TithesOfferingsTab } from './TithesOfferingsTab'
+import { TransactionsTab } from './TransactionsTab'
 import { TreasuryConfigTab } from './TreasuryConfigTab'
 import type { TreasuryLookupsResponse } from './types'
 
-type TreasuryTab = 'reconciliation' | 'config'
+type TreasuryTab =
+  | 'transactions'
+  | 'reconciliation'
+  | 'tithes-offerings'
+  | 'contracts'
+  | 'reports'
+  | 'config'
 
 export function TreasuryPage() {
   const queryClient = useQueryClient()
-  const [activeTab, setActiveTab] = useState<TreasuryTab>('reconciliation')
+  const [activeTab, setActiveTab] = useState<TreasuryTab>('transactions')
   const [selectedBranchId, setSelectedBranchId] = useState('')
 
   const lookupsQuery = useQuery({
@@ -41,11 +60,43 @@ export function TreasuryPage() {
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
+            variant={activeTab === 'transactions' ? 'default' : 'secondary'}
+            onClick={() => setActiveTab('transactions')}
+          >
+            <ArrowLeftRight className="h-4 w-4" />
+            Lancamentos
+          </Button>
+          <Button
+            type="button"
             variant={activeTab === 'reconciliation' ? 'default' : 'secondary'}
             onClick={() => setActiveTab('reconciliation')}
           >
             <Landmark className="h-4 w-4" />
             Conciliacao bancaria
+          </Button>
+          <Button
+            type="button"
+            variant={activeTab === 'tithes-offerings' ? 'default' : 'secondary'}
+            onClick={() => setActiveTab('tithes-offerings')}
+          >
+            <HeartHandshake className="h-4 w-4" />
+            Dizimos e ofertas
+          </Button>
+          <Button
+            type="button"
+            variant={activeTab === 'contracts' ? 'default' : 'secondary'}
+            onClick={() => setActiveTab('contracts')}
+          >
+            <Repeat className="h-4 w-4" />
+            Contratos recorrentes
+          </Button>
+          <Button
+            type="button"
+            variant={activeTab === 'reports' ? 'default' : 'secondary'}
+            onClick={() => setActiveTab('reports')}
+          >
+            <BarChart3 className="h-4 w-4" />
+            Relatorios e fechamento
           </Button>
           <Button
             type="button"
@@ -87,20 +138,64 @@ export function TreasuryPage() {
         </Card>
       )}
 
-      {activeTab === 'reconciliation' ? (
+      {activeTab === 'transactions' && (
+        <TransactionsTab
+          key={branchId}
+          branchId={branchId}
+          lookups={lookups}
+          onBranchChange={(nextBranchId) => setSelectedBranchId(nextBranchId)}
+          onGoToConfig={() => setActiveTab('config')}
+        />
+      )}
+
+      {activeTab === 'reconciliation' && (
         <ReconciliationTab
           branchId={branchId}
           lookups={lookups}
           onBranchChange={(nextBranchId) => setSelectedBranchId(nextBranchId)}
           onGoToConfig={() => setActiveTab('config')}
         />
-      ) : (
+      )}
+
+      {activeTab === 'tithes-offerings' && (
+        <TithesOfferingsTab
+          key={branchId}
+          branchId={branchId}
+          lookups={lookups}
+          onBranchChange={(nextBranchId) => setSelectedBranchId(nextBranchId)}
+          onGoToConfig={() => setActiveTab('config')}
+        />
+      )}
+
+      {activeTab === 'contracts' && (
+        <ContractsTab
+          key={branchId}
+          branchId={branchId}
+          lookups={lookups}
+          onBranchChange={(nextBranchId) => setSelectedBranchId(nextBranchId)}
+          onGoToConfig={() => setActiveTab('config')}
+        />
+      )}
+
+      {activeTab === 'reports' && (
+        <ReportsTab
+          key={branchId}
+          branchId={branchId}
+          lookups={lookups}
+          onBranchChange={(nextBranchId) => setSelectedBranchId(nextBranchId)}
+        />
+      )}
+
+      {activeTab === 'config' && (
         <TreasuryConfigTab
           branchId={branchId}
           branches={lookups?.branches ?? []}
           canManageAllBranches={Boolean(lookups?.canManageAllBranches)}
           onBranchChange={(nextBranchId) => setSelectedBranchId(nextBranchId)}
-          onUpdated={() => queryClient.invalidateQueries({ queryKey: ['treasury-lookups'] })}
+          onUpdated={() => {
+            queryClient.invalidateQueries({ queryKey: ['treasury-lookups'] })
+            queryClient.invalidateQueries({ queryKey: ['treasury-transactions'] })
+          }}
         />
       )}
     </div>

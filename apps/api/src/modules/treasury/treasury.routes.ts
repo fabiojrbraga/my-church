@@ -13,6 +13,7 @@ import {
   getReconciliationAiStatus,
   suggestReconciliationRows,
 } from './reconciliation-ai.service.js'
+import { treasuryOperationsRoutes } from './treasury-operations.routes.js'
 
 const treasuryRoles = [
   UserRole.SUPER_ADMIN,
@@ -1225,4 +1226,6 @@ export async function treasuryRoutes(app: FastifyInstance) {
       payload: request.body,
     })
   })
+
+  await app.register(treasuryOperationsRoutes)
 }
