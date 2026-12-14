@@ -575,11 +575,11 @@ function main() {
     const roleSlots = [
       { idx: 1, role: 'PRESIDENT', label: 'Presidente' },
       { idx: 2, role: 'VICE_PRESIDENT', label: '1o Vice-Presidente' },
-      { idx: 3, role: 'VICE_PRESIDENT', label: '2o Vice-Presidente' },
-      { idx: 4, role: 'SECRETARY', label: '1o Secretario' },
-      { idx: 5, role: 'SECRETARY', label: '2o Secretario' },
+      { idx: 3, role: 'SECOND_VICE_PRESIDENT', label: '2o Vice-Presidente' },
+      { idx: 4, role: 'SECRETARY', label: '1o Secretario(a)' },
+      { idx: 5, role: 'SECOND_SECRETARY', label: '2o Secretario(a)' },
       { idx: 6, role: 'TREASURER', label: '1o Tesoureiro' },
-      { idx: 7, role: 'FINANCIAL_SECRETARY', label: '2o Tesoureiro' },
+      { idx: 7, role: 'SECOND_TREASURER', label: '2o Tesoureiro' },
       { idx: 8, role: 'FISCAL_COUNCIL', label: 'Conselho Fiscal 1' },
       { idx: 9, role: 'FISCAL_COUNCIL', label: 'Conselho Fiscal 2' },
       { idx: 10, role: 'FISCAL_COUNCIL', label: 'Conselho Fiscal 3' },
@@ -657,7 +657,14 @@ function main() {
       `WHERE id = ${sqlStr(catId)} OR (type = '${txType}'::"TransactionType" AND LOWER(TRIM(name)) = LOWER(TRIM(${sqlStr(name)})));`,
     )
   }
-  metadataLines.push('')
+  metadataLines.push(
+    '',
+    '-- Distingue 2o Vice-Presidente, 2o Secretario(a) e 2o Tesoureiro nos registros importados de caddir',
+    'UPDATE board_members SET role = \'SECOND_VICE_PRESIDENT\'::"BoardRole" WHERE id LIKE \'leg_bm_3_%\';',
+    'UPDATE board_members SET role = \'SECOND_SECRETARY\'::"BoardRole" WHERE id LIKE \'leg_bm_5_%\';',
+    'UPDATE board_members SET role = \'SECOND_TREASURER\'::"BoardRole" WHERE id LIKE \'leg_bm_7_%\';',
+    '',
+  )
   writeSqlFile('08_update_report_metadata.sql', metadataLines)
 
   // ── 00_run_all_cadastros.sql ────────────────────────────────

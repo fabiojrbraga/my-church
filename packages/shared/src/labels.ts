@@ -66,10 +66,13 @@ export const labels = {
 
   cargoDiretoria: {
     PRESIDENT: 'Presidente',
-    VICE_PRESIDENT: 'Vice-Presidente',
-    TREASURER: 'Tesoureiro',
-    SECRETARY: 'Secretario(a)',
-    FINANCIAL_SECRETARY: 'Secretario(a) Financeiro(a)',
+    VICE_PRESIDENT: '1º Vice-Presidente',
+    SECOND_VICE_PRESIDENT: '2º Vice-Presidente',
+    TREASURER: '1º Tesoureiro',
+    SECOND_TREASURER: '2º Tesoureiro',
+    SECRETARY: '1º Secretário(a)',
+    SECOND_SECRETARY: '2º Secretário(a)',
+    FINANCIAL_SECRETARY: 'Secretário(a) Financeiro(a)',
     BOARD_MEMBER: 'Membro da Diretoria',
     FISCAL_COUNCIL: 'Conselho Fiscal',
   },

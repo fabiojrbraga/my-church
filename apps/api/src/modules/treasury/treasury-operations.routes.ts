@@ -2462,6 +2462,7 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
       boardMembers.filter((member) => member.role === role).map((member) => member.person.fullName)
 
     const treasurers = byRole(BoardRole.TREASURER)
+    const secondTreasurers = byRole(BoardRole.SECOND_TREASURER)
     const financialSecretaries = byRole(BoardRole.FINANCIAL_SECRETARY)
     const presidents = byRole(BoardRole.PRESIDENT)
     const fiscalCouncil = byRole(BoardRole.FISCAL_COUNCIL)
@@ -2496,7 +2497,10 @@ export async function treasuryOperationsRoutes(app: FastifyInstance) {
       signatures: {
         row1: [
           { label: '1° TESOUREIRO', name: treasurers[0] ?? '' },
-          { label: '2° TESOUREIRO', name: financialSecretaries[0] ?? treasurers[1] ?? '' },
+          {
+            label: '2° TESOUREIRO',
+            name: secondTreasurers[0] ?? financialSecretaries[0] ?? treasurers[1] ?? '',
+          },
           { label: 'PRESIDENTE', name: presidents[0] ?? '' },
         ],
         row2: [
