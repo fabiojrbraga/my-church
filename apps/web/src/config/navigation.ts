@@ -9,6 +9,7 @@ import {
   Music2,
   QrCode,
   Settings,
+  ShieldCheck,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -104,23 +105,23 @@ export const navigationSections: NavigationSection[] = [
         label: 'Escalas',
         description: 'Planejamento de cultos, funcoes e confirmacao de participacao.',
         icon: ClipboardList,
-        status: 'planned',
+        status: 'active',
         highlights: [
-          'Tipos de culto, funcoes e vagas com confirmacao.',
-          'Compativel com disponibilidade de membros.',
-          'Fluxo preparado para publicacao e historico.',
+          'Tipos de culto, funcoes e vagas com confirmacao de participacao.',
+          'Gestao de disponibilidade mensal e alerta automatico de indisponibilidade.',
+          'Publicacao, duplicacao e historico completo de escalas por unidade.',
         ],
       },
       {
         to: '/tesouraria',
         label: 'Tesouraria',
-        description: 'Contas, categorias, conciliacao bancaria e lancamentos.',
+        description: 'Contas, lancamentos, dizimos e ofertas, contratos, conciliacao e relatorios.',
         icon: Wallet,
         status: 'active',
         highlights: [
-          'Base financeira completa ja mapeada no dominio.',
-          'Estrutura para conciliacao, contratos e relatorios.',
-          'Interface desenhada para reduzir ruido e erro operacional.',
+          'Lancamentos financeiros, dizimos e ofertas com fluxo completo por filial.',
+          'Conciliacao bancaria com IA, contratos e relatorios consolidados.',
+          'Contas bancarias e plano de categorias integrados com auditoria.',
         ],
       },
       {
@@ -139,13 +140,26 @@ export const navigationSections: NavigationSection[] = [
       {
         to: '/escalas-musica',
         label: 'Louvor',
-        description: 'Planejamento especifico de repertorio, funcoes e rotina do ministerio.',
+        description: 'Repertorio, escalas musicais, funcoes e modo ensaio do ministerio de louvor.',
         icon: Music2,
-        status: 'planned',
+        status: 'active',
         highlights: [
-          'Espaco dedicado para o fluxo do time de louvor.',
-          'Integracao natural com escalas e ministerios.',
-          'Base pronta para um painel focado e sem distracoes.',
+          'Banco de musicas com tom, BPM, cifra, letra e links de referencia.',
+          'Escalas de louvor com funcoes musicais, confirmacoes e repertorio ordenado.',
+          'Modo ensaio dedicado para visualizacao rapida de letras e cifras.',
+        ],
+      },
+      {
+        to: '/usuarios',
+        label: 'Usuarios e diretoria',
+        description: 'Contas de acesso, diretoria, conselho e trilha de auditoria.',
+        icon: ShieldCheck,
+        status: 'active',
+        allowedRoles: ['SUPER_ADMIN', 'BRANCH_ADMIN'],
+        highlights: [
+          'Gestao de usuarios, papeis de acesso e redefinicao de senhas por unidade.',
+          'Registro de mandatos da diretoria e do conselho fiscal da igreja.',
+          'Consulta a trilha de auditoria com filtros por acao, entidade e periodo.',
         ],
       },
     ],
@@ -186,7 +200,7 @@ export const navigationItems = [
 ]
 
 export const quickActionItems = navigationItems.filter((item) =>
-  ['/membros', '/eventos', '/enderecos-pix', '/tesouraria'].includes(item.to),
+  ['/membros', '/eventos', '/escalas', '/enderecos-pix', '/tesouraria'].includes(item.to),
 )
 
 export function findNavigationItem(pathname: string) {

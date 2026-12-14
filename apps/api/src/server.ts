@@ -10,12 +10,16 @@ import authPlugin from './plugins/auth.js'
 import { authRoutes } from './modules/auth/auth.routes.js'
 import { branchRoutes } from './modules/branches/branches.routes.js'
 import { brandingRoutes } from './modules/branding/branding.routes.js'
+import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js'
 import { eventRoutes } from './modules/events/events.routes.js'
 import { memberRoutes } from './modules/members/members.routes.js'
 import { ministryRoutes } from './modules/ministries/ministries.routes.js'
 import { pixAddressRoutes } from './modules/pix/pix-addresses.routes.js'
+import { scheduleRoutes } from './modules/schedules/schedules.routes.js'
 import { treasuryRoutes } from './modules/treasury/treasury.routes.js'
 import { uploadRoutes } from './modules/uploads/uploads.routes.js'
+import { userRoutes } from './modules/users/users.routes.js'
+import { worshipRoutes } from './modules/worship/worship.routes.js'
 
 const app = Fastify({
   logger: {
@@ -54,12 +58,16 @@ async function bootstrap() {
   await app.register(authRoutes, { prefix: '/api/v1/auth' })
   await app.register(brandingRoutes, { prefix: '/api/v1/branding' })
   await app.register(branchRoutes, { prefix: '/api/v1/branches' })
+  await app.register(dashboardRoutes, { prefix: '/api/v1/dashboard' })
   await app.register(eventRoutes, { prefix: '/api/v1/events' })
   await app.register(memberRoutes, { prefix: '/api/v1/members' })
   await app.register(ministryRoutes, { prefix: '/api/v1/ministries' })
   await app.register(pixAddressRoutes, { prefix: '/api/v1/pix-addresses' })
+  await app.register(scheduleRoutes, { prefix: '/api/v1/schedules' })
   await app.register(treasuryRoutes, { prefix: '/api/v1/treasury' })
   await app.register(uploadRoutes, { prefix: '/api/v1/uploads' })
+  await app.register(userRoutes, { prefix: '/api/v1/users' })
+  await app.register(worshipRoutes, { prefix: '/api/v1/worship' })
 
   // Healthcheck
   app.get('/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }))
