@@ -183,6 +183,7 @@ export function WorshipPage() {
                 value={effectiveBranchId}
                 onChange={(e) => {
                   setSelectedBranchId(e.target.value)
+                  setRehearsalScheduleId(null)
                   setFeedback(null)
                 }}
                 className="w-56"
@@ -254,6 +255,7 @@ export function WorshipPage() {
         </Card>
       ) : activeTab === 'schedules' ? (
         <SchedulesTab
+          key={effectiveBranchId}
           branchId={effectiveBranchId}
           lookups={lookupsQuery.data}
           schedules={schedules}
@@ -271,6 +273,7 @@ export function WorshipPage() {
         />
       ) : (
         <SongBankTab
+          key={effectiveBranchId}
           branchId={effectiveBranchId}
           canManage={lookupsQuery.data.canManage}
           onFeedback={setFeedback}

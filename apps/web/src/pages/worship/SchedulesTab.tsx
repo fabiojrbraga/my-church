@@ -79,6 +79,8 @@ interface DraftSlotItem {
   notes: string
 }
 
+const NEW_SERVICE_TYPE_SENTINEL = '__NEW__'
+
 function makeLocalId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
@@ -137,8 +139,13 @@ export function SchedulesTab({
   const selectedSchedule =
     schedules.find((schedule) => schedule.id === selectedScheduleId) ?? schedules[0] ?? null
 
+  const isNewServiceType =
+    newServiceTypeId === NEW_SERVICE_TYPE_SENTINEL ||
+    (serviceTypes.length === 0 && !newServiceTypeId)
+
   useEffect(() => {
-    if (serviceTypes.length > 0 && !newServiceTypeId) {
+    if (newServiceTypeId === NEW_SERVICE_TYPE_SENTINEL) return
+    if (serviceTypes.length > 0 && !serviceTypes.some((type) => type.id === newServiceTypeId)) {
       setNewServiceTypeId(serviceTypes[0].id)
     }
   }, [serviceTypes, newServiceTypeId])
@@ -176,8 +183,8 @@ export function SchedulesTab({
       api
         .post<{ item: WorshipScheduleRecord }>('/worship/schedules', {
           branchId,
-          serviceTypeId: newServiceTypeId || undefined,
-          serviceTypeName: !newServiceTypeId ? newServiceTypeName.trim() : undefined,
+          serviceTypeId: !isNewServiceType ? newServiceTypeId : undefined,
+          serviceTypeName: isNewServiceType ? newServiceTypeName.trim() : undefined,
           date: new Date(newDate).toISOString(),
           title: newTitle.trim() || null,
           notes: newNotes.trim() || null,
@@ -207,6 +214,7 @@ export function SchedulesTab({
       setSelectedScheduleId(created.id)
       setNewTitle('')
       setNewNotes('')
+      setNewServiceTypeId(created.serviceTypeId)
       setNewServiceTypeName('')
       setNewSlots([])
       setNewSetlist([])
@@ -362,7 +370,14 @@ export function SchedulesTab({
       onFeedback({ type: 'error', message: 'Informe a data e horário do culto.' })
       return
     }
-    if (!newServiceTypeId && !newServiceTypeName.trim()) {
+    if (isNewServiceType && !newServiceTypeName.trim()) {
+      onFeedback({
+        type: 'error',
+        message: 'Selecione um tipo de culto ou informe o nome de um novo tipo de culto.',
+      })
+      return
+    }
+    if (!isNewServiceType && !newServiceTypeId) {
       onFeedback({
         type: 'error',
         message: 'Selecione um tipo de culto ou informe o nome de um novo tipo de culto.',
@@ -473,7 +488,7 @@ export function SchedulesTab({
                   <Label htmlFor="new-schedule-type">Tipo de culto *</Label>
                   <Select
                     id="new-schedule-type"
-                    value={newServiceTypeId}
+                    value={isNewServiceType ? NEW_SERVICE_TYPE_SENTINEL : newServiceTypeId}
                     onChange={(e) => setNewServiceTypeId(e.target.value)}
                   >
                     {serviceTypes.map((serviceType) => (
@@ -481,11 +496,11 @@ export function SchedulesTab({
                         {serviceType.name}
                       </option>
                     ))}
-                    <option value="">+ Criar novo tipo de culto</option>
+                    <option value={NEW_SERVICE_TYPE_SENTINEL}>+ Criar novo tipo de culto</option>
                   </Select>
                 </div>
 
-                {!newServiceTypeId && (
+                {isNewServiceType && (
                   <div className="space-y-2">
                     <Label htmlFor="new-schedule-type-name">Nome do novo tipo de culto *</Label>
                     <Input
